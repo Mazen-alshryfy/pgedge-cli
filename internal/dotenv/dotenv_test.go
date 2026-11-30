@@ -51,18 +51,48 @@ func TestSetMerges(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), ".env")
-			if err := os.WriteFile(path, []byte(tt.before), 0o640); err != nil {
+			if err := os.WriteFile(path, []byte(tt.before), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if err := Set(path, "DATABASE_URL", uri); err != nil {
+			if _, err := Set(path, "DATABASE_URL", uri); err != nil {
 				t.Fatalf("Set: %v", err)
 			}
 			got, _ := os.ReadFile(path)
 			if string(got) != tt.after {
 				t.Errorf("file:\n got %q\nwant %q", got, tt.after)
 			}
-			if info, _ := os.Stat(path); info.Mode().Perm() != 0o640 {
-				t.Errorf("mode = %v, want the file's own 0640", info.Mode().Perm())
+		})
+	}
+}
+
+// TestSetNarrowsAnExistingFile: the file is about to hold a password,
+// so group and other access goes and the owner's bits stay.
+func TestSetNarrowsAnExistingFile(t *testing.T) {
+	for _, tc := range []struct {
+		before, after os.FileMode
+		narrowed      bool
+	}{
+		{0o644, 0o600, true},
+		{0o640, 0o600, true},
+		{0o600, 0o600, false},
+		{0o400, 0o400, false},
+	} {
+		t.Run(tc.before.String(), func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), ".env")
+			if err := os.WriteFile(path, []byte("A=1\n"), tc.before); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(path, tc.before); err != nil { // past umask
+				t.Fatal(err)
+			}
+			narrowed, err := Set(path, "DATABASE_URL", uri)
+			if err != nil {
+				t.Fatalf("Set: %v", err)
+			}
+			info, _ := os.Stat(path)
+			if info.Mode().Perm() != tc.after || narrowed != tc.narrowed {
+				t.Errorf("mode %v, narrowed %v; want %v, %v",
+					info.Mode().Perm(), narrowed, tc.after, tc.narrowed)
 			}
 		})
 	}
@@ -70,8 +100,10 @@ func TestSetMerges(t *testing.T) {
 
 func TestSetCreatesAPrivateFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), ".env")
-	if err := Set(path, "DATABASE_URL", uri); err != nil {
-		t.Fatal(err)
+	narrowed, err := Set(path, "DATABASE_URL", uri)
+	if err != nil || narrowed {
+		t.Fatalf("Set = %v, %v; want a new file, not a narrowed one",
+			narrowed, err)
 	}
 	info, err := os.Stat(path)
 	if err != nil {
@@ -92,7 +124,7 @@ func TestSetRefusesASymlink(t *testing.T) {
 	if err := os.Symlink(target, link); err != nil {
 		t.Fatal(err)
 	}
-	err := Set(link, "DATABASE_URL", uri)
+	_, err := Set(link, "DATABASE_URL", uri)
 	if err == nil || !strings.Contains(err.Error(), "symbolic link") {
 		t.Fatalf("Set() = %v, want a symlink refusal", err)
 	}
@@ -124,7 +156,7 @@ func TestSetRefuses(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := Set(tt.path, tt.key, tt.value)
+			_, err := Set(tt.path, tt.key, tt.value)
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("Set() = %v, want an error containing %q", err, tt.want)
 			}

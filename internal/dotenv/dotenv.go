@@ -27,14 +27,15 @@ func ValidName(name string) bool { return validName.MatchString(name) }
 // Set writes name=value into path. The last line assigning name is
 // replaced, since the last assignment is the one every loader keeps;
 // with none, the line is appended. A new file is created at 0600, and
-// an existing file keeps its mode. A symbolic link is refused: the file
-// receives a live password, and a planted link would send it elsewhere.
-func Set(path, name, value string) error {
+// an existing file keeps its owner bits but loses any group or other
+// access, which narrowed reports, since the file now holds a password.
+// A symbolic link is refused: a planted link would send it elsewhere.
+func Set(path, name, value string) (narrowed bool, err error) {
 	if !validName.MatchString(name) {
-		return fmt.Errorf("invalid variable name %q", name)
+		return false, fmt.Errorf("invalid variable name %q", name)
 	}
 	if !safeValue.MatchString(value) {
-		return fmt.Errorf("the value for %s cannot be written unquoted", name)
+		return false, fmt.Errorf("the value for %s cannot be written unquoted", name)
 	}
 
 	mode := os.FileMode(0o600)
@@ -43,19 +44,20 @@ func Set(path, name, value string) error {
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 	case err != nil:
-		return err
+		return false, err
 	case info.Mode()&fs.ModeSymlink != 0:
-		return fmt.Errorf("%s is a symbolic link; pass --file with the file it points to", path)
+		return false, fmt.Errorf("%s is a symbolic link; pass --file with the file it points to", path)
 	case !info.Mode().IsRegular():
-		return fmt.Errorf("%s is not a regular file", path)
+		return false, fmt.Errorf("%s is not a regular file", path)
 	default:
-		mode = info.Mode().Perm()
+		mode = info.Mode().Perm() &^ 0o077
+		narrowed = mode != info.Mode().Perm()
 		if content, err = os.ReadFile(path); err != nil { //nolint:gosec // G304: the caller's --file
-			return err
+			return false, err
 		}
 	}
 
-	return atomicfile.Write(path, merge(content, name, value), mode)
+	return narrowed, atomicfile.Write(path, merge(content, name, value), mode)
 }
 
 func merge(content []byte, name, value string) []byte {

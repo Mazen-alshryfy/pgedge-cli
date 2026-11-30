@@ -332,7 +332,8 @@ func newDatabaseEnvPullCmd(rt *module.Runtime) *cobra.Command {
 		Long: `pull sets DATABASE_URL in .env to a connection URI for the
 database, and leaves every other line of the file as it was. An
 existing DATABASE_URL line is replaced; without one the line is
-appended, and a missing file is created readable by you alone.
+appended. A missing file is created readable by you alone, and an
+existing one is restricted to you, with a note on stderr.
 
 With no ID, the folder's link names the database, and the branch when
 the link names one, and .env is written beside the .pgedge folder.
@@ -450,7 +451,8 @@ func pullEnv(rt *module.Runtime, client *api.ClientWithResponses,
 	}
 	cs := withDBName(connstr.Build(*c.Host, c.Port, c.Database,
 		c.Username, c.Password, true), dbname, true)
-	if err := dotenv.Set(file, varName, connstr.EnvFileURI(cs)); err != nil {
+	narrowed, err := dotenv.Set(file, varName, connstr.EnvFileURI(cs))
+	if err != nil {
 		return newExitError(fmt.Sprintf("write %s: %v", file, err), ExitGeneral)
 	}
 
@@ -461,6 +463,9 @@ func pullEnv(rt *module.Runtime, client *api.ClientWithResponses,
 	fmt.Fprintf(rt.Stderr, "Set %s in %s to %s's connection, as %s.\n",
 		output.Sanitize(varName), output.Sanitize(file),
 		output.Sanitize(what), output.Sanitize(role))
+	if narrowed {
+		dotenv.NoteNarrowed(rt, file)
+	}
 	dotenv.WarnIfCommittable(rt, file)
 	return nil
 }

@@ -424,6 +424,29 @@ func TestEnvPullWarnsWhenGitDoesNotIgnoreTheFile(t *testing.T) {
 	}
 }
 
+func TestEnvPullRestrictsAnExistingFile(t *testing.T) {
+	dir := inProject(t)
+	env := filepath.Join(dir, ".env")
+	if err := os.WriteFile(env, []byte("A=1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(env, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	writeLink(t, dir, "")
+	rt, out, errb := testsupport.NewRuntime(t, "", "text")
+	url := testsupport.NewAuthedServer(t, (&linkStub{}).handler)
+	if err := runAuthed(t, rt, out, url, "database", "env", "pull"); err != nil {
+		t.Fatalf("env pull: %v", err)
+	}
+	if info, _ := os.Stat(env); info.Mode().Perm() != 0o600 {
+		t.Errorf("mode = %v, want 0600", info.Mode().Perm())
+	}
+	if !strings.Contains(errb.String(), "Restricted ") {
+		t.Errorf("stderr has no restriction note: %q", errb.String())
+	}
+}
+
 // TestReadVerbsTakeTheLinkedDatabase drives every read verb with its
 // ID left out. Each must reach the API for the linked database; the
 // stub answers only the database GET, so a verb needing more fails

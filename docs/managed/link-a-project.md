@@ -91,7 +91,8 @@ Both commands write the same file:
 - An existing `DATABASE_URL` line is replaced, and every other line of
   `.env` stays as it was.
 - Without a `DATABASE_URL` line, the command appends one.
-- A missing `.env` is created readable by you alone.
+- A missing `.env` is created readable by you alone, and an existing
+  one is restricted to you.
 - A `.env` that is a symbolic link is refused with status 1. Pass
   `--file` with the file the link points to.
 - The value is percent-encoded, so every `.env` loader reads the same

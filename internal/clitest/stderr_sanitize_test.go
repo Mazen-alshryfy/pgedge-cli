@@ -333,8 +333,9 @@ var stderrComposedMessages = map[string]struct {
 // 237 -> 247: controlplane join --wait's host lines, the node-name
 // resolution line, and database get --failure's no-failure sentences.
 // 253 -> 250: managed database and branch logs share one record loop.
+// 250 -> 251: env pull says when it restricted an existing file.
 const (
-	stderrArgSites      = 250
+	stderrArgSites      = 251
 	stderrComposedSites = 23
 )
 
