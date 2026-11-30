@@ -297,8 +297,15 @@ func installRCOnly(
 		return err
 	}
 	if already {
-		fmt.Fprintf(out, "%s already loads pgedge completion.\n%s\n",
-			displayPath(rcPath, home), restartHint(shell))
+		fmt.Fprintf(out, "%s already loads pgedge completion.\n",
+			displayPath(rcPath, home))
+		if shell == "zsh" {
+			if err := dropZshLegacyLoader(
+				cmd, rcPath, home, writeRC || force, isTTY); err != nil {
+				return err
+			}
+		}
+		fmt.Fprintln(out, restartHint(shell))
 		return nil
 	}
 
@@ -332,6 +339,31 @@ func installRCOnly(
 	if shell == "bash" {
 		fmt.Fprint(out, bashCompletionNote)
 	}
+	return nil
+}
+
+// dropZshLegacyLoader removes the pre-guard loader line from a
+// ~/.zshrc that also has the current one: the old line runs before
+// compinit and errors. It asks first unless allowed.
+func dropZshLegacyLoader(
+	cmd *cobra.Command, rcPath, home string, allowed, isTTY bool,
+) error {
+	legacy, err := fileContainsLine(rcPath, zshLegacyLoaderLine)
+	if err != nil || !legacy {
+		return err
+	}
+	out := cmd.OutOrStdout()
+	fmt.Fprintf(out, "It also has the older line:\n\n    %s\n\n",
+		zshLegacyLoaderLine)
+	if !allowed && !confirmPrompt(cmd, "Remove the older line?", isTTY) {
+		fmt.Fprintln(out, "Left it in place; remove it by hand.")
+		return nil
+	}
+	if err := removeRCLine(rcPath, zshLegacyLoaderLine); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "Removed the older line from %s.\n",
+		displayPath(rcPath, home))
 	return nil
 }
 

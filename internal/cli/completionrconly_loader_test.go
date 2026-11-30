@@ -138,3 +138,42 @@ func TestBashRCOnlyNamesBashCompletion(t *testing.T) {
 			out.String())
 	}
 }
+
+func TestZshRCOnlyDropsTheLegacyLineBesideTheCurrentOne(t *testing.T) {
+	cases := []struct {
+		name    string
+		writeRC bool
+		gone    bool
+	}{
+		{name: "--write-rc removes it", writeRC: true, gone: true},
+		{name: "no consent leaves it", writeRC: false, gone: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			if err := appendRCLine(zshrcPath(home),
+				zshLegacyLoaderLine, zshRCLoaderLine); err != nil {
+				t.Fatal(err)
+			}
+			var out, in bytes.Buffer
+			if err := runCompletionInstallWith(installCmd(t, &out, &in),
+				"zsh", false, tc.writeRC, true, false); err != nil {
+				t.Fatalf("install --rc-only: %v", err)
+			}
+			legacy, err := fileContainsLine(zshrcPath(home),
+				zshLegacyLoaderLine)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if legacy == tc.gone {
+				t.Errorf("legacy line present=%v, want %v\n%s",
+					legacy, !tc.gone, out.String())
+			}
+			current, _ := fileContainsLine(zshrcPath(home), zshRCLoaderLine)
+			if !current {
+				t.Error("current line was removed")
+			}
+		})
+	}
+}
