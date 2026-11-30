@@ -195,16 +195,24 @@ var stderrComposedMessages = map[string]struct {
 		"escapes the instance_name cell it interpolates and its time " +
 		"cell is numeric by construction",
 		map[string]bool{
-			"../starfleet/managed/cmd/database_metrics.go": true,
-			// database_branch_metrics.go's notes loop calls the same
-			// helpers over the same MetricSeriesContainer shape.
-			"../starfleet/managed/cmd/database_branch_metrics.go": true,
+			"../starfleet/managed/cmd/observability_output.go": true,
 		}},
 	"noMetricsMessage(f, window, startTime, endTime)": {
 		"composed from flag values only -- no API field reaches it",
 		map[string]bool{
-			"../starfleet/managed/cmd/database_metrics.go":        true,
-			"../starfleet/managed/cmd/database_branch_metrics.go": true,
+			"../starfleet/managed/cmd/observability_output.go": true,
+		}},
+	"logsSummary(kept, len(fetched), lf.active())": {
+		"counts and RFC3339 times rendered from numbers -- no API " +
+			"string reaches it",
+		map[string]bool{
+			"../starfleet/managed/cmd/observability_output.go": true,
+		}},
+	"logsLimitNote(fetched, limit)": {
+		"counts, flag names and an RFC3339 time rendered from a " +
+			"number -- no API string reaches it",
+		map[string]bool{
+			"../starfleet/managed/cmd/observability_output.go": true,
 		}},
 	"summary + \".\"": {"the builder escapes all four fields, every " +
 		"one a plain string on PgBackrestRepositoryInfo",
@@ -324,8 +332,9 @@ var stderrComposedMessages = map[string]struct {
 // 236 -> 237: the open warning names each service's own guard.
 // 237 -> 247: controlplane join --wait's host lines, the node-name
 // resolution line, and database get --failure's no-failure sentences.
+// 253 -> 250: managed database and branch logs share one record loop.
 const (
-	stderrArgSites      = 253
+	stderrArgSites      = 250
 	stderrComposedSites = 23
 )
 

@@ -444,7 +444,9 @@ Read a branch's logs
 
 | Flag | Required | Default | Description |
 |------|----------|---------|-------------|
+| `--contains string` | No |  | Keep records whose message contains this text, any case |
 | `--end-time string` | No |  | Window end as an RFC3339 timestamp |
+| `--level strings` | No |  | Keep records at these levels, comma-separated (e.g. error,fatal) |
 | `--max-lines int` | No |  | Maximum log records to return, 1 to 1000 (API default 100) |
 | `--start-time string` | No |  | Window start as an RFC3339 timestamp |
 
@@ -467,6 +469,7 @@ Read a branch's metrics
 | Flag | Required | Default | Description |
 |------|----------|---------|-------------|
 | `--end-time string` | No |  | Window end as an RFC3339 timestamp |
+| `--every duration` | No |  | With -o json or yaml, keep the newest sample per interval (e.g. 10m) |
 | `--start-time string` | No |  | Window start as an RFC3339 timestamp |
 | `--window string` | No |  | Relative lookback window, in value,unit form (1 or more) |
 
@@ -705,7 +708,9 @@ Read a managed database's logs
 
 | Flag | Required | Default | Description |
 |------|----------|---------|-------------|
+| `--contains string` | No |  | Keep records whose message contains this text, any case |
 | `--end-time string` | No |  | Window end as an RFC3339 timestamp |
+| `--level strings` | No |  | Keep records at these levels, comma-separated (e.g. error,fatal) |
 | `--max-lines int` | No |  | Maximum log records to return, 1 to 1000 (API default 100) |
 | `--start-time string` | No |  | Window start as an RFC3339 timestamp |
 
@@ -716,6 +721,8 @@ pgedge starfleet managed database logs e5f6a7b8-c9d0-1234-efab-567890123456
 pgedge starfleet managed database logs e5f6a7b8-c9d0-1234-efab-567890123456 \
   --max-lines 500
 pgedge starfleet managed database logs e5f6a7b8-c9d0-1234-efab-567890123456 -o json
+pgedge starfleet managed database logs e5f6a7b8-c9d0-1234-efab-567890123456 \
+  --max-lines 1000 --level error,fatal,panic
 pgedge starfleet managed database logs e5f6a7b8-c9d0-1234-efab-567890123456 \
   --start-time 2026-08-17T00:00:00Z
 ```
@@ -865,6 +872,7 @@ Read a managed database's metrics
 | Flag | Required | Default | Description |
 |------|----------|---------|-------------|
 | `--end-time string` | No |  | Window end as an RFC3339 timestamp |
+| `--every duration` | No |  | With -o json or yaml, keep the newest sample per interval (e.g. 10m) |
 | `--start-time string` | No |  | Window start as an RFC3339 timestamp |
 | `--window string` | No |  | Relative lookback window, in value,unit form (1 or more) |
 
@@ -875,6 +883,8 @@ pgedge starfleet managed database metrics e5f6a7b8-c9d0-1234-efab-567890123456
 pgedge starfleet managed database metrics e5f6a7b8-c9d0-1234-efab-567890123456 \
   --window 5,minutes
 pgedge starfleet managed database metrics e5f6a7b8-c9d0-1234-efab-567890123456 -o json
+pgedge starfleet managed database metrics e5f6a7b8-c9d0-1234-efab-567890123456 \
+  --window 1,day --every 10m -o json
 pgedge starfleet managed database metrics e5f6a7b8-c9d0-1234-efab-567890123456 \
   --start-time 2026-08-17T00:00:00Z
 ```

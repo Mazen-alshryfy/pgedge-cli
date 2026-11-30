@@ -37,7 +37,7 @@ func TestDatabaseBranchMetricsRun(t *testing.T) {
 				t.Errorf("missing %q in:\n%s", want, got)
 			}
 		}
-		if strings.Contains(got, "270.734698") {
+		if valueColumnHas(got, "270.734698") {
 			t.Errorf("rendered the oldest sample, not the newest:\n%s", got)
 		}
 	})

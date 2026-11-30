@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/pgEdge/pgedge-cli/internal/module"
-	"github.com/pgEdge/pgedge-cli/internal/output"
 	"github.com/pgEdge/pgedge-cli/internal/starfleet/managed/api"
 	"github.com/spf13/cobra"
 )
@@ -19,6 +18,7 @@ func newDatabaseBranchLogsCmd(rt *module.Runtime) *cobra.Command {
 	var (
 		maxLines           int
 		startTime, endTime string
+		filter             logFilter
 	)
 	cmd := &cobra.Command{
 		Use:   "logs <database_id> <branch_id>",
@@ -29,8 +29,9 @@ source's lines never appear here.
 
 Every other behaviour is shared with 'database logs': records arrive
 newest first and are not re-ordered, --max-lines takes 1 to 1000
-(API default 100), and --start-time/--end-time bound an absolute
-window.
+(API default 100), --start-time/--end-time bound an absolute window,
+--level and --contains filter the fetched records, and text output
+ends with the same count and page-limit lines on stderr.
 
 Both arguments take a full UUID.
 
@@ -41,6 +42,9 @@ Example:
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			f := cmd.Flags()
+			if err := validateLogFilter(rt, f, &filter); err != nil {
+				return err
+			}
 			params := &api.GetBranchLogsParams{}
 			if f.Changed("max-lines") {
 				if err := validateLogsMaxLines(rt, maxLines); err != nil {
@@ -87,21 +91,11 @@ Example:
 				return err
 			}
 
-			if rt.Output.Structured() {
-				return rt.Output.Print(resp.JSON200, nil)
+			limit := 0
+			if params.MaxLines != nil {
+				limit = *params.MaxLines
 			}
-
-			if resp.JSON200 == nil || len(resp.JSON200.Logs) == 0 {
-				fmt.Fprintln(rt.Stderr, "No logs found.")
-				return nil
-			}
-			for _, rec := range databaseLogRecordsFrom(resp.JSON200.Logs) {
-				fmt.Fprintf(rt.Stdout, "%s  %-*s  %s\n",
-					output.Sanitize(rec.Time), logLevelWidth,
-					output.Sanitize(rec.Level),
-					output.Sanitize(rec.Message))
-			}
-			return nil
+			return renderLogs(rt, resp.JSON200, filter, limit)
 		},
 	}
 	f := cmd.Flags()
@@ -111,5 +105,6 @@ Example:
 		"Window start as an RFC3339 timestamp")
 	f.StringVar(&endTime, "end-time", "",
 		"Window end as an RFC3339 timestamp")
+	addLogFilterFlags(f, &filter)
 	return cmd
 }

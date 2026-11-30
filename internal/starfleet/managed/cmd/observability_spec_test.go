@@ -14,6 +14,8 @@ type paramSchema struct {
 	Pattern string `yaml:"pattern"`
 	Minimum *int   `yaml:"minimum"`
 	Maximum *int   `yaml:"maximum"`
+	// Default varies in type across parameters, so it stays untyped.
+	Default interface{} `yaml:"default"`
 }
 
 // queryParamSchema reads one GET query parameter's schema out of the
@@ -98,5 +100,10 @@ func TestLogsMaxLinesBoundsMatchSpec(t *testing.T) {
 	if *got.Maximum != logsMaxLinesMax {
 		t.Errorf("spec maximum %d, CLI maximum %d",
 			*got.Maximum, logsMaxLinesMax)
+	}
+	if d, ok := got.Default.(int); !ok || d != logsMaxLinesDefault {
+		t.Errorf("spec default %v, CLI default %d; the --max-lines "+
+			"note would fire on the wrong page size",
+			got.Default, logsMaxLinesDefault)
 	}
 }

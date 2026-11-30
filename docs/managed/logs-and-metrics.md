@@ -51,6 +51,35 @@ back:
     pgedge starfleet managed database logs <database-id> \
       --max-lines 500 --start-time 2026-08-17T00:00:00Z
 
+Text mode ends with a count on stderr: how many records printed and the
+span of time they cover. When a read fills its `--max-lines` page, a
+second line says older records in the window may not have been read and
+names the `--end-time` to read further back with: the oldest time the
+read fetched, to the millisecond. Records stamped at that exact
+millisecond sit on the page boundary, so one can be read twice or
+missed.
+
+### Filtering the Records
+
+Narrow a read to the records you care about with either of two filters:
+
+- `--level` keeps records at the levels you name, comma-separated and
+  matched in any case, such as `--level error,fatal,panic`.
+- `--contains` keeps records whose message holds the text you give, in
+  any case.
+
+Both filters apply to the records one read fetched, so a filter on a
+100-record page searches those 100 records. Raise `--max-lines` to 1000
+and set the window around the moment you are investigating:
+
+    pgedge starfleet managed database logs <database-id> \
+      --max-lines 1000 --level error,fatal,panic \
+      --start-time 2026-08-17T00:00:00Z --end-time 2026-08-17T01:00:00Z
+
+Under a filter the count line reads `3 of 1000 fetched records match`,
+and the page-limit line still appears when the read was full. The
+filters apply under `-o json` and `-o yaml` too.
+
 ## Reading the Metrics
 
 The metrics command reports on one database at a time. Ask for a
@@ -63,10 +92,29 @@ back empty:
 A series comes back roughly 36 columns wide, running from
 pg_database_size_bytes to the replication slot counts. The container's own CPU
 and memory readings are among the columns. That is too wide for any terminal,
-so text mode turns one sample on its side into two columns, headed METRIC and
-VALUE. To see every sample instead of one, ask for `-o json` or `-o yaml`.
+so text mode prints one row per metric under four headings:
 
-You are shown the freshest complete sample, meaning the latest row that has a
+- METRIC names the metric.
+- VALUE comes from one sample, described below.
+- MIN and MAX are the smallest and largest value across every sample in
+  the window. A column with no numeric value, such as the instance
+  name, shows `-` in both.
+
+A line on stderr gives the number of samples MIN and MAX cover. To see
+every sample, ask for `-o json` or `-o yaml`. A day of samples is
+several hundred KB of JSON, so thin it with `--every`, which keeps the
+newest sample in each interval, aligned to the epoch. That sample is
+kept as it arrived, complete or not, and during an instance replacement
+both instances' rows at its time are kept:
+
+    pgedge starfleet managed database metrics <database-id> \
+      --window 1,day --every 10m -o json
+
+`--every` takes `1s` or more and works with `-o json` and `-o yaml`
+only. Text mode already covers every sample, so pairing `--every` with
+it exits 2.
+
+VALUE is the freshest complete sample, meaning the latest row that has a
 value in every column. Completeness wins over recency because the last sample
 in a lookback has often not finished collecting. The last sample's container
 figures can land empty even when every sample before it is intact. Row order is

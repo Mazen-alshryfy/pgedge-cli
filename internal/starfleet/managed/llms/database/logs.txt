@@ -15,7 +15,9 @@ Read a managed database's logs
 
 | Flag | Required | Default | Description |
 |------|----------|---------|-------------|
+| `--contains string` | No |  | Keep records whose message contains this text, any case |
 | `--end-time string` | No |  | Window end as an RFC3339 timestamp |
+| `--level strings` | No |  | Keep records at these levels, comma-separated (e.g. error,fatal) |
 | `--max-lines int` | No |  | Maximum log records to return, 1 to 1000 (API default 100) |
 | `--start-time string` | No |  | Window start as an RFC3339 timestamp |
 
@@ -35,6 +37,22 @@ flat list of records, so a BYOC log parser does not carry over.
 `--max-lines` takes 1 to 1000, the API defaults it to 100, and a value
 outside that range is exit 2 before any request. A window with no
 records is exit 0, and text output prints `No logs found.`.
+
+`--level` keeps records at the named levels, comma-separated and
+matched in any case, and `--contains` keeps records whose message holds
+the text, in any case. Both filter only the records one fetch returned,
+in every output format, so pair them with `--max-lines 1000`, and with
+`--start-time` and `--end-time` around the moment you are looking at.
+
+Text output ends with a count on stderr, such as `100 records,
+2026-08-17T17:20:00.125Z to 2026-08-17T17:36:00.069Z.`, or `3 of 1000
+fetched records match, ...` under a filter. When a fetch fills its page, a
+second line says `The fetch reached the --max-lines limit of 1000, so
+older records in the window may not have been read` and names the
+`--end-time` to read further back with: the oldest fetched time, to the
+millisecond, even when a filter matched nothing. Records stamped at
+that exact millisecond sit on the page boundary, so one can be read
+twice or missed; raise `--max-lines` to keep the boundary further back.
 `docs/managed/logs-and-metrics.md` of the pgEdge/pgedge-cli repository
 describes the record shape and reading logs around a failed task.
 
@@ -43,4 +61,6 @@ describes the record shape and reading logs around a failed task.
 ```bash
 pgedge starfleet managed database logs e5f6a7b8-c9d0-1234-efab-567890123456 \
     --max-lines 500 -o json
+pgedge starfleet managed database logs e5f6a7b8-c9d0-1234-efab-567890123456 \
+    --max-lines 1000 --level error,fatal,panic
 ```
