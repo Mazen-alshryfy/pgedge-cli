@@ -207,13 +207,17 @@ To add the line by hand instead, use the one for your shell:
     eval "$(pgedge completion bash)"
 
     # ~/.zshrc
-    eval "$(pgedge completion zsh)"
+    (( $+functions[compdef] )) || { autoload -Uz compinit && compinit -i; }; eval "$(pgedge completion zsh)"
 
     # ~/.config/fish/config.fish
     pgedge completion fish | source
 
     # PowerShell $PROFILE
     pgedge completion powershell | Out-String | Invoke-Expression
+
+The bash line needs the bash-completion package, loaded from your
+bash startup file. The zsh line runs `compinit` first when nothing
+else has.
 
 `pgedge completion uninstall` removes whichever of the two is in
 place.
