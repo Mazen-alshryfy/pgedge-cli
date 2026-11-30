@@ -25,6 +25,13 @@ const (
 // WarnIfCommittable warns on stderr when git tracks path, or would
 // commit it because it is not ignored. Ignoring a tracked file alone
 // keeps committing it, so that case also names git rm --cached.
+// NoteNarrowed says that Set took group and other access off path, so
+// the change to a file the user owns is never silent.
+func NoteNarrowed(rt *module.Runtime, path string) {
+	fmt.Fprintf(rt.Stderr, "Restricted %s to its owner, since it now "+
+		"holds a password.\n", output.Sanitize(path))
+}
+
 func WarnIfCommittable(rt *module.Runtime, path string) {
 	switch gitIgnoreState(path) {
 	case tracked:

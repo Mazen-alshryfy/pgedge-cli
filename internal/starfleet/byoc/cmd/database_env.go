@@ -42,7 +42,8 @@ func newDatabaseEnvPullCmd(rt *module.Runtime) *cobra.Command {
 		Long: `pull sets DATABASE_URL in .env to a connection URI for one node
 of a BYOC database, and leaves every other line of the file as it
 was. An existing DATABASE_URL line is replaced; without one the line
-is appended, and a missing file is created readable by you alone.
+is appended. A missing file is created readable by you alone, and an
+existing one is restricted to you, with a note on stderr.
 --file names another file, and --var another variable.
 
 The node is chosen as connection-string chooses it. With one node no
@@ -99,8 +100,9 @@ Example:
 			if err != nil {
 				return err
 			}
-			if err := dotenv.Set(file, varName,
-				connstr.EnvFileURI(cs)); err != nil {
+			narrowed, err := dotenv.Set(file, varName,
+				connstr.EnvFileURI(cs))
+			if err != nil {
 				return newExitError(fmt.Sprintf("write %s: %v", file, err),
 					ExitGeneral)
 			}
@@ -109,6 +111,9 @@ Example:
 				output.Sanitize(file), output.Sanitize(cs.Node),
 				output.Sanitize(id.String()),
 				output.Sanitize(cs.Username))
+			if narrowed {
+				dotenv.NoteNarrowed(rt, file)
+			}
 			dotenv.WarnIfCommittable(rt, file)
 			return nil
 		},
