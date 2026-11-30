@@ -22,11 +22,14 @@ rules an agent must not miss. The pages carry the detail.
 ## If the CLI is missing
 
 Every step below runs `pgedge`. If `command -v pgedge` finds nothing,
-tell the user you are installing it, then fetch
-https://raw.githubusercontent.com/pgEdge/pgedge-cli/main/INSTALL.md
-with curl and follow it before anything else. If the fetch fails or
-its steps cannot install it, send the user to
-https://github.com/pgEdge/pgedge-cli/releases for a release archive.
+ask the user whether to install it, and install it only on a yes:
+`brew install pgEdge/tap/pgedge` where Homebrew is present, otherwise
+`npm install -g @pgedge/cli@beta`. If `command -v pgedge` still finds
+nothing afterwards, use the binary under the tool's own prefix: `bin/pgedge`
+in the directory `brew --prefix` prints, or in the one `npm prefix -g`
+prints (`pgedge.cmd` there on Windows). If neither tool is present or
+the install fails, send the user to the "Installing the CLI" section of
+https://github.com/pgEdge/pgedge-cli and stop.
 
 ## Read the reference first
 

@@ -101,8 +101,9 @@ whose plan does not allow BYOC returns.
 
 ## Installing the CLI
 
-If `command -v pgedge` finds nothing, tell the user you are installing
-it, then install it before anything else. Where Homebrew is present:
+If `command -v pgedge` finds nothing, ask the user whether to install
+it, and install it only on a yes, before anything else. Where Homebrew
+is present:
 
 ```bash
 brew install pgEdge/tap/pgedge
@@ -118,14 +119,9 @@ Then run `command -v pgedge` again. If it still finds nothing, use
 the binary in the directory that `npm prefix -g` prints: `bin/pgedge`
 on Linux and macOS, `pgedge.cmd` on Windows.
 
-Otherwise, fetch `INSTALL.md` from the root of the repository and
-follow it. Its steps are written for an agent: they install or update
-the CLI, enable shell completion and install these skills in one pass,
-asking which products the user wants.
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/pgEdge/pgedge-cli/main/INSTALL.md
-```
+If neither Homebrew nor `npm` is present, or the install fails, send
+the user to the "Installing the CLI" section of
+https://github.com/pgEdge/pgedge-cli and stop.
 
 The other options are documented in `docs/getting-started.md` of the
 pgEdge/pgedge-cli repository:
