@@ -2,24 +2,27 @@
 # pgedge-cli is Tier 1. The last matching line wins.
 
 # Workflows, release, packaging and signing: a code owner or build-packaging.
-/.github/workflows/  @AntTheLimey @pgEdge/build-packaging
-/.github/actions/  @AntTheLimey @pgEdge/build-packaging
-action.yml  @AntTheLimey @pgEdge/build-packaging
-action.yaml  @AntTheLimey @pgEdge/build-packaging
-.goreleaser*.yml  @AntTheLimey @pgEdge/build-packaging
-.goreleaser*.yaml  @AntTheLimey @pgEdge/build-packaging
-*.spec  @AntTheLimey @pgEdge/build-packaging
-debian/  @AntTheLimey @pgEdge/build-packaging
-rpm/  @AntTheLimey @pgEdge/build-packaging
-packaging/  @AntTheLimey @pgEdge/build-packaging
-release*.sh  @AntTheLimey @pgEdge/build-packaging
-sign*.sh  @AntTheLimey @pgEdge/build-packaging
-sign*.py  @AntTheLimey @pgEdge/build-packaging
-Dockerfile*  @AntTheLimey @pgEdge/build-packaging
+/.github/workflows/  @AntTheLimey @dpage @pgEdge/build-packaging
+/.github/actions/  @AntTheLimey @dpage @pgEdge/build-packaging
+action.yml  @AntTheLimey @dpage @pgEdge/build-packaging
+action.yaml  @AntTheLimey @dpage @pgEdge/build-packaging
+.goreleaser*.yml  @AntTheLimey @dpage @pgEdge/build-packaging
+.goreleaser*.yaml  @AntTheLimey @dpage @pgEdge/build-packaging
+*.spec  @AntTheLimey @dpage @pgEdge/build-packaging
+debian/  @AntTheLimey @dpage @pgEdge/build-packaging
+rpm/  @AntTheLimey @dpage @pgEdge/build-packaging
+packaging/  @AntTheLimey @dpage @pgEdge/build-packaging
+release*.sh  @AntTheLimey @dpage @pgEdge/build-packaging
+sign*.sh  @AntTheLimey @dpage @pgEdge/build-packaging
+sign*.py  @AntTheLimey @dpage @pgEdge/build-packaging
+Dockerfile*  @AntTheLimey @dpage @pgEdge/build-packaging
+/install.sh  @AntTheLimey @dpage @pgEdge/build-packaging
+/cmd/npmpack/  @AntTheLimey @dpage @pgEdge/build-packaging
+/cmd/caskpatch/  @AntTheLimey @dpage @pgEdge/build-packaging
 
 # Ownership and AI review configuration: code owners only.
-/CODEOWNERS  @AntTheLimey
-/.github/CODEOWNERS  @AntTheLimey
-/docs/CODEOWNERS  @AntTheLimey
-/REVIEW.md  @AntTheLimey
-/.coderabbit.yaml  @AntTheLimey
+/CODEOWNERS  @AntTheLimey @dpage
+/.github/CODEOWNERS  @AntTheLimey @dpage
+/docs/CODEOWNERS  @AntTheLimey @dpage
+/REVIEW.md  @AntTheLimey @dpage
+/.coderabbit.yaml  @AntTheLimey @dpage
