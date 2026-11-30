@@ -42,11 +42,11 @@
 package svccfg
 
 // KeysFloor is the Control Plane release this package's key sets were
-// read from. It must equal cpcmd.SupportFloor
-// (internal/controlplane/cmd/floor.go), not merely move with it:
-// TestServiceConfigKeysFloorMatchesSupportFloor (internal/clitest) fails
-// when they differ.
-const KeysFloor = "0.10.0"
+// read from: openapi/SOURCE's CP_TAG without the "v", which
+// TestServiceConfigKeysFloorMatchesSourceTag (internal/clitest)
+// enforces. It can sit above cpcmd.SupportFloor, so a key may be one an
+// older supported server rejects; that key's Doc says so.
+const KeysFloor = "1.0.0-rc.1"
 
 // KeyMeta describes one service config key as CP validates it. Name is
 // the exact wire key (the json tag, lowercase, snake_case). Required

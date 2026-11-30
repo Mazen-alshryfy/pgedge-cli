@@ -12,8 +12,8 @@
 # a future tag bump retags the fixture instead of producing a
 # misleading "git show <tag> failed" that points at the CP checkout.
 # The BASELINE fixture's key sets are
-# copied verbatim from the real CP source at v0.10.0 (the CP floor
-# the CLI supports), so the baseline run doubles as a live check that
+# copied verbatim from the real CP source at v1.0.0-rc.1 (CP_TAG), so
+# the baseline run doubles as a live check that
 # internal/controlplane/svccfg has not drifted — the same
 # assertion `make vendor-spec`'s CP re-vendor recipe now runs by hand.
 #
@@ -72,18 +72,18 @@ git -C "$CP_FIXTURE" init -q
 git -C "$CP_FIXTURE" config user.email test@example.com
 git -C "$CP_FIXTURE" config user.name "cp-service-keys test"
 
-# MCP_KEYS is CP's mcpKnownKeys set at v0.10.0, copied verbatim (27
-# keys). write_fixture renders it back out as a Go map literal so a
+# MCP_KEYS is CP's mcpKnownKeys set at v1.0.0-rc.1, copied verbatim
+# (30 keys). write_fixture renders it back out as a Go map literal so a
 # single key can be added or removed per test case.
 MCP_KEYS="llm_enabled llm_provider llm_model anthropic_api_key
-openai_api_key ollama_url allow_writes init_token init_users
+openai_api_key gemini_api_key ollama_url allow_writes init_token init_users
 embedding_provider embedding_model embedding_api_key llm_temperature
 llm_max_tokens pool_max_conns disable_query_database
 disable_get_schema_info disable_similarity_search
 disable_execute_explain disable_generate_embedding
 disable_search_knowledgebase disable_count_rows kb_enabled
 kb_embedding_provider kb_embedding_model kb_embedding_api_key
-kb_database_host_path"
+kb_database_host_path audit_trace_enabled audit_trace_metadata_only"
 
 # write_fixture(extra_mcp_key, dropped_mcp_key) writes the three source
 # files, then commits and force-tags $CP_TAG (read above from the same
@@ -132,6 +132,12 @@ write_fixture() {
         echo '	HybridEnabled *bool    `json:"hybrid_enabled,omitempty"`'
         echo '	VectorWeight  *float64 `json:"vector_weight,omitempty"`'
         echo '}'
+        echo 'type RAGRerankConfig struct {'
+        echo '	Provider string  `json:"provider"`'
+        echo '	Model    string  `json:"model"`'
+        echo '	APIKey   *string `json:"api_key,omitempty"`'
+        echo '	TopK     *int    `json:"top_k,omitempty"`'
+        echo '}'
         echo 'type RAGPipeline struct {'
         echo '	Name         string               `json:"name"`'
         echo '	Description  *string              `json:"description,omitempty"`'
@@ -142,6 +148,8 @@ write_fixture() {
         echo '	TopN         *int                 `json:"top_n,omitempty"`'
         echo '	SystemPrompt *string              `json:"system_prompt,omitempty"`'
         echo '	Search       *RAGPipelineSearch   `json:"search,omitempty"`'
+        echo '	Rerank       *RAGRerankConfig     `json:"rerank,omitempty"`'
+        echo '	AllowIncludeSources *bool `json:"allow_include_sources,omitempty"`'
         echo '}'
         echo 'type RAGDefaults struct {'
         echo '	TokenBudget *int `json:"token_budget,omitempty"`'

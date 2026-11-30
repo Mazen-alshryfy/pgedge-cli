@@ -5,14 +5,14 @@ import (
 	"testing"
 )
 
-// wantMCPKeys is the literal 27-key inventory from control-plane
-// server/internal/database/mcp_service_config.go:66-94 (mcpKnownKeys)
-// at v0.10.0. Stated here as an independent expectation — not derived
+// wantMCPKeys is the literal 30-key inventory from control-plane
+// server/internal/database/mcp_service_config.go:74-105 (mcpKnownKeys)
+// at v1.0.0-rc.1. Stated here as an independent expectation — not derived
 // from mcpKeys — so this test is a restatement of the inventory, not
 // a tautology over the implementation.
 var wantMCPKeys = []string{
 	"llm_enabled", "llm_provider", "llm_model", "anthropic_api_key",
-	"openai_api_key", "ollama_url", "allow_writes", "init_token",
+	"openai_api_key", "gemini_api_key", "ollama_url", "allow_writes", "init_token",
 	"init_users", "embedding_provider", "embedding_model",
 	"embedding_api_key", "llm_temperature", "llm_max_tokens",
 	"pool_max_conns", "disable_query_database", "disable_get_schema_info",
@@ -20,22 +20,23 @@ var wantMCPKeys = []string{
 	"disable_generate_embedding", "disable_search_knowledgebase",
 	"disable_count_rows", "kb_enabled", "kb_embedding_provider",
 	"kb_embedding_model", "kb_embedding_api_key", "kb_database_host_path",
+	"audit_trace_enabled", "audit_trace_metadata_only",
 }
 
 // wantRAGKeys is every field name in the RAG pipeline tree
-// (server/internal/database/rag_service_config.go) at v0.10.0,
-// flattened, 21 names.
+// (server/internal/database/rag_service_config.go) at v1.0.0-rc.1,
+// flattened, 24 names.
 var wantRAGKeys = []string{
 	"pipelines", "name", "description", "tables", "table", "text_column",
 	"vector_column", "id_column", "embedding_llm", "rag_llm", "provider",
 	"model", "api_key", "base_url", "token_budget", "top_n",
 	"system_prompt", "search", "hybrid_enabled", "vector_weight",
-	"defaults",
+	"defaults", "rerank", "top_k", "allow_include_sources",
 }
 
 // wantPostgRESTKeys is the literal 8-key inventory from
 // server/internal/database/postgrest_service_config.go:25-34
-// (postgrestKnownKeys) at v0.10.0.
+// (postgrestKnownKeys) at v1.0.0-rc.1.
 var wantPostgRESTKeys = []string{
 	"db_schemas", "db_anon_role", "db_pool", "max_rows", "jwt_secret",
 	"jwt_aud", "jwt_role_claim_key", "server_cors_allowed_origins",
@@ -122,10 +123,10 @@ func TestRequiredKeyNamesSubsetOfKeys(t *testing.T) {
 // TestKeysFloorMatchesDocumentedVersion pins the constant's literal
 // value so an accidental edit (typo, stray whitespace) is caught here
 // rather than only by the cross-package
-// TestServiceConfigKeysFloorMatchesSupportFloor gate in internal/clitest.
+// TestServiceConfigKeysFloorMatchesSourceTag gate in internal/clitest.
 func TestKeysFloorMatchesDocumentedVersion(t *testing.T) {
-	if KeysFloor != "0.10.0" {
-		t.Errorf("KeysFloor = %q, want %q", KeysFloor, "0.10.0")
+	if KeysFloor != "1.0.0-rc.1" {
+		t.Errorf("KeysFloor = %q, want %q", KeysFloor, "1.0.0-rc.1")
 	}
 }
 

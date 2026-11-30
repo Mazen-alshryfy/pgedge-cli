@@ -226,7 +226,9 @@ func guidanceKeyTokens(lines []string) []string {
 // and a key Control Plane does not know is a guaranteed 400.
 func TestInterviewedMCPConfigNamesOnlyKnownKeys(t *testing.T) {
 	known := svccfg.KnownKeyNames("mcp")
-	for _, provider := range []string{"anthropic", "openai", "ollama"} {
+	for _, provider := range []string{
+		"anthropic", "openai", "gemini", "ollama",
+	} {
 		t.Run(provider, func(t *testing.T) {
 			// scaffold -> backups? n -> services? y -> mcp -> defaults
 			// -> LLM? y -> provider -> model -> init token? y ->

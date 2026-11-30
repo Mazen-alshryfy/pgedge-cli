@@ -64,17 +64,22 @@
 # x-pgedge-* markers exist in it. `make vendor-spec` and
 # `make vendor-spec-check` do NOT cover this file.
 #
-# scripts/cp-service-keys.sh and the cp-floor gate parse `^CP_TAG=`
-# from this file, so this section keeps its CP_-prefixed names.
+# scripts/cp-service-keys.sh and the cp-floor gates parse `^CP_TAG=`
+# and `^CP_FLOOR=` from this file, so this section keeps its
+# CP_-prefixed names. CP_FLOOR is the oldest Control Plane the CLI
+# supports (cpcmd.SupportFloor); CP_TAG is the newer release the spec
+# and svccfg are read from (svccfg.KeysFloor).
 #
 CP_REPO=https://github.com/pgEdge/control-plane
-CP_TAG=v0.10.0
+CP_TAG=v1.0.0-rc.1
+CP_FLOOR=0.10.0
 CP_SPECPATH=api/apiv1/gen/http/openapi3.json
 #
 # Vendor from RELEASED TAGS ONLY. The CLI supports Control Plane
 # >= 0.10.0 (decision 2026-08-05); a dev snapshot's info.version
 # lies about what routes it carries — the previous copy claimed
-# v0.9.0 while carrying post-v0.9.0 routes.
+# v0.9.0 while carrying post-v0.9.0 routes. Exception: v1.0.0-rc.1
+# is a release candidate, vendored by product decision (2026-11-30).
 #
 # Re-vendor:
 #   Step 0: internal/controlplane/svccfg is a hand-written mirror of
@@ -85,7 +90,9 @@ CP_SPECPATH=api/apiv1/gen/http/openapi3.json
 #       scripts/cp-service-keys.sh <control-plane checkout>
 #     Fix any reported drift in internal/controlplane/svccfg (re-reading
 #     the three source files at the NEW tag -- see that package's doc
-#     comment), then bump svccfg.KeysFloor to match.
+#     comment), then bump svccfg.KeysFloor to match. Raising the
+#     support floor is a separate decision: CP_FLOOR and
+#     cpcmd.SupportFloor move together, and only on purpose.
 #   git -C <control-plane checkout> fetch --tags
 #   git -C <control-plane checkout> show \
 #     ${CP_TAG}:${CP_SPECPATH} > openapi/control-plane.json

@@ -179,9 +179,11 @@ a file, edit it, then apply with 'database create -f'. Use --nodes
 to set how many nodes the template includes (default 3). The
 template is fully annotated: every DatabaseSpec section is emitted
 as a commented, doc-linked stub even when not populated —
-database_users, backup_config, restore_config, services,
+locale, database_users, backup_config, restore_config, services,
 postgresql_conf, pg_hba_conf, and per-node overrides on the nodes
-block — so the file doubles as inline reference.
+block — so the file doubles as inline reference. The `locale` stub
+stays commented: Control Plane accepts it only on create, never with
+`restore_config`, and only from 1.0.
 
 init also tries to detect the target Control Plane's orchestrator —
 the same resolved connection every controlplane verb uses (profile, --base-url,
@@ -231,11 +233,13 @@ service type (mcp, postgrest, or rag), a service id, the connect-as
 database user, host IDs, and version, plus — for mcp — a guided LLM
 config. Configuring LLM settings sets `llm_enabled: true` (Control Plane
 rejects `llm_provider`/`llm_model`/the provider credential unless it is
-set) and asks the provider as an enum (anthropic, openai, or ollama).
+set) and asks the provider as an enum (anthropic, openai, gemini, or
+ollama).
 The provider credential is never prompted for or written as a real
 value. The interview derives the credential key from the chosen provider
 — `anthropic_api_key` for anthropic, `openai_api_key` for openai,
-`ollama_url` for ollama, each the key Control Plane requires for that
+`gemini_api_key` for gemini, `ollama_url` for ollama, each the key
+Control Plane requires for that
 provider — and writes it as an uncommented `CHANGE-ME` placeholder;
 `database create` refuses the spec until you replace it. A separate
 prompt, independent of the LLM settings, offers an `init_token` (also
@@ -251,9 +255,14 @@ inventory:
 
 | Service | Shape | `config: {}` valid? | Notes |
 |---|---|---|---|
-| mcp | 27 flat keys, mostly optional | Yes | LLM/knowledgebase keys are gated behind `llm_enabled`/`kb_enabled`; `init_token` and `init_users` are create-time only |
+| mcp | 30 flat keys, mostly optional | Yes | LLM/knowledgebase keys are gated behind `llm_enabled`/`kb_enabled`; `init_token` and `init_users` are create-time only |
 | rag | 2 top-level keys (`pipelines`, `defaults`) over a closed nested tree | No — `pipelines` is required, >= 1 entry | Every nested key is closed-world (unknown nested keys are rejected, not just the top two) |
 | postgrest | 8 flat keys | No — `db_anon_role` is required | Everything else defaults |
+
+The key sets are Control Plane 1.0's. A 0.10 server rejects what 1.0
+added: mcp's `gemini_api_key`, `audit_trace_enabled` and
+`audit_trace_metadata_only`, the `gemini` provider value, and rag's
+`rerank` and `allow_include_sources`.
 
 It then offers a guided restore_config section: opt in to create the
 database by restoring an existing backup, then supply the repository
