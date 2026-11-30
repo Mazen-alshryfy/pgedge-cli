@@ -196,7 +196,7 @@ func rcLoaderLine(shell string) string {
 	case "bash":
 		return `eval "$(pgedge completion bash)"`
 	case "zsh":
-		return `eval "$(pgedge completion zsh)"`
+		return zshRCLoaderLine
 	case "fish":
 		return "pgedge completion fish | source"
 	case "powershell":
@@ -206,6 +206,17 @@ func rcLoaderLine(shell string) string {
 		return ""
 	}
 }
+
+// zshRCLoaderLine runs compinit first when nothing has, because the
+// script's compdef exists only after compinit; zshCompdefLine says why
+// it must not run twice. zshLegacyLoaderLine is the line earlier
+// releases wrote, which an install replaces and uninstall removes.
+const (
+	zshRCLoaderLine = "(( $+functions[compdef] )) || " +
+		"{ autoload -Uz compinit && compinit -i; }; " +
+		`eval "$(pgedge completion zsh)"`
+	zshLegacyLoaderLine = `eval "$(pgedge completion zsh)"`
+)
 
 // shellRCPath returns the startup file shell reads on every start.
 // viaConvention is true only for PowerShell, when no PowerShell
@@ -308,13 +319,28 @@ func installRCOnly(
 				"ready.\n", displayPath(rcPath, home))
 		return nil
 	}
+	if shell == "zsh" {
+		if err := removeRCLine(rcPath, zshLegacyLoaderLine); err != nil {
+			return err
+		}
+	}
 	if err := appendRCLine(rcPath, line); err != nil {
 		return err
 	}
 	fmt.Fprintf(out, "Added the loader line to %s. %s\n",
 		displayPath(rcPath, home), restartHint(shell))
+	if shell == "bash" {
+		fmt.Fprint(out, bashCompletionNote)
+	}
 	return nil
 }
+
+// bashCompletionNote is the --rc-only caveat: cobra's bash script calls
+// _get_comp_words_by_ref, which bash-completion 1 and 2 both define.
+const bashCompletionNote = "Tab completion needs the bash-completion " +
+	"package, loaded from your bash\nstartup file. In a new bash shell, " +
+	"'declare -F _get_comp_words_by_ref'\nprints the name when it is " +
+	"loaded.\n"
 
 // completionScriptPath returns the directory and full path where the
 // completion script for shell lives. It is the single source of truth
@@ -425,6 +451,14 @@ func runCompletionUninstall(
 	if err != nil {
 		return err
 	}
+	legacyPresent := false
+	if shell == "zsh" {
+		legacyPresent, err = fileContainsLine(rcPath, zshLegacyLoaderLine)
+		if err != nil {
+			return err
+		}
+		rcPresent = rcPresent || legacyPresent
+	}
 
 	if !scriptPresent && !rcPresent {
 		fmt.Fprintf(out,
@@ -479,6 +513,11 @@ func runCompletionUninstall(
 	if rcPresent {
 		if err := removeRCLine(rcPath, loader); err != nil {
 			return err
+		}
+		if legacyPresent {
+			if err := removeRCLine(rcPath, zshLegacyLoaderLine); err != nil {
+				return err
+			}
 		}
 		fmt.Fprintf(out, "Removed the loader line from %s\n",
 			displayPath(rcPath, home))

@@ -26,7 +26,7 @@ func rcOnlyCases() []rcOnlyCase {
 		}, `eval "$(pgedge completion bash)"`},
 		{"zsh", func(h string) string {
 			return filepath.Join(h, ".zshrc")
-		}, `eval "$(pgedge completion zsh)"`},
+		}, zshRCLoaderLine},
 		{"fish", func(h string) string {
 			return filepath.Join(h, ".config", "fish", "config.fish")
 		}, "pgedge completion fish | source"},
@@ -80,7 +80,7 @@ func TestInstallRCOnlyIsIdempotent(t *testing.T) {
 	t.Setenv("HOME", home)
 	var out, in bytes.Buffer
 	cmd := installCmd(t, &out, &in)
-	line := `eval "$(pgedge completion zsh)"`
+	line := zshRCLoaderLine
 
 	for i := 0; i < 2; i++ {
 		out.Reset()
