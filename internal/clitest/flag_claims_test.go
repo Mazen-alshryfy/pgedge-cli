@@ -120,6 +120,13 @@ var externalToolFlags = map[string]struct {
 		map[string]bool{"../../README.md": true}},
 	"--env": {"docker run",
 		map[string]bool{"../../docs/ci.md": true}},
+	"--prefix": {"brew",
+		map[string]bool{
+			"../../plugins/pgedge/skills/pgedge-byoc/SKILL.md":         true,
+			"../../plugins/pgedge/skills/pgedge-controlplane/SKILL.md": true,
+			"../../plugins/pgedge/skills/pgedge-managed/SKILL.md":      true,
+			"../../plugins/pgedge/skills/pgedge-starfleet/SKILL.md":    true,
+		}},
 	"--cached": {"git rm",
 		map[string]bool{
 			"../../docs/managed/link-a-project.md":                true,
