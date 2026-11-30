@@ -24,8 +24,11 @@ rules an agent must not miss. The pages carry the detail.
 Every step below runs `pgedge`. If `command -v pgedge` finds nothing,
 ask the user whether to install it, and install it only on a yes:
 `brew install pgEdge/tap/pgedge` where Homebrew is present, otherwise
-`npm install -g @pgedge/cli@beta`. If neither is present or the
-install fails, send the user to the "Installing the CLI" section of
+`npm install -g @pgedge/cli@beta`. After an npm install, if `command
+-v pgedge` still finds nothing, use the binary in the directory that
+`npm prefix -g` prints: `bin/pgedge` on Linux and macOS, `pgedge.cmd`
+on Windows. If neither is present or the install fails, send the user
+to the "Installing the CLI" section of
 https://github.com/pgEdge/pgedge-cli and stop.
 
 ## Read the reference first
