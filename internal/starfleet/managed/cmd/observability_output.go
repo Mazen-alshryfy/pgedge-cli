@@ -1,0 +1,345 @@
+package cmd
+
+import (
+	"fmt"
+	"math"
+	"strings"
+	"time"
+
+	"github.com/pgEdge/pgedge-cli/internal/metricfmt"
+	"github.com/pgEdge/pgedge-cli/internal/module"
+	"github.com/pgEdge/pgedge-cli/internal/output"
+	"github.com/pgEdge/pgedge-cli/internal/starfleet/managed/api"
+	"github.com/spf13/pflag"
+)
+
+// logsMaxLinesDefault is the page the API returns when --max-lines is
+// omitted. It decides when the limit note fires, so
+// TestLogsMaxLinesBoundsMatchSpec pins it to the spec's default.
+const logsMaxLinesDefault = 100
+
+// logFilter is --level and --contains. The API filters nothing, so
+// both apply to the records one fetch returned, never to the window.
+type logFilter struct {
+	levels   []string
+	contains string
+}
+
+func addLogFilterFlags(f *pflag.FlagSet, lf *logFilter) {
+	f.StringSliceVar(&lf.levels, "level", nil,
+		"Keep records at these levels, comma-separated (e.g. error,fatal)")
+	f.StringVar(&lf.contains, "contains", "",
+		"Keep records whose message contains this text, any case")
+}
+
+// validateLogFilter refuses an empty --level entry or --contains,
+// which would otherwise match nothing or everything without saying so.
+func validateLogFilter(rt *module.Runtime, f *pflag.FlagSet,
+	lf *logFilter,
+) error {
+	for i, l := range lf.levels {
+		lf.levels[i] = strings.TrimSpace(l)
+		if lf.levels[i] == "" {
+			return newExitError(
+				"invalid --level value: a level name cannot be empty",
+				ExitUsage)
+		}
+	}
+	if f.Changed("contains") && lf.contains == "" {
+		return newExitError(
+			"invalid --contains value: the text cannot be empty",
+			ExitUsage)
+	}
+	if lf.active() {
+		rt.DryRun.Pass("log filter accepted")
+	}
+	return nil
+}
+
+func (lf logFilter) active() bool {
+	return len(lf.levels) > 0 || lf.contains != ""
+}
+
+// keep reports whether a raw record passes. A record with no readable
+// level fails a --level filter: nothing says what level it was.
+func (lf logFilter) keep(r map[string]interface{}) bool {
+	if len(lf.levels) > 0 {
+		level, _ := r["level"].(string)
+		matched := false
+		for _, want := range lf.levels {
+			if strings.EqualFold(level, want) {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return false
+		}
+	}
+	if lf.contains != "" {
+		msg, _ := r["message"].(string)
+		if !strings.Contains(strings.ToLower(msg),
+			strings.ToLower(lf.contains)) {
+			return false
+		}
+	}
+	return true
+}
+
+// renderLogs prints one logs response, filtered, for database and
+// branch logs alike. limit is --max-lines, or 0 when it was omitted.
+func renderLogs(rt *module.Runtime, resp *api.DatabaseLogsResponse,
+	lf logFilter, limit int,
+) error {
+	var fetched []map[string]interface{}
+	if resp != nil {
+		fetched = resp.Logs
+	}
+	kept := fetched
+	if lf.active() {
+		kept = make([]map[string]interface{}, 0, len(fetched))
+		for _, r := range fetched {
+			if lf.keep(r) {
+				kept = append(kept, r)
+			}
+		}
+	}
+
+	if rt.Output.Structured() {
+		if !lf.active() {
+			return rt.Output.Print(resp, nil)
+		}
+		return rt.Output.Print(&api.DatabaseLogsResponse{Logs: kept}, nil)
+	}
+
+	if len(fetched) == 0 {
+		fmt.Fprintln(rt.Stderr, "No logs found.")
+		return nil
+	}
+	records := databaseLogRecordsFrom(kept)
+	// Escaped, unlike byoc's log lines, which print a bare body under a
+	// `==> node <==` header. Here time, level and message share one
+	// line, so a newline in any of them would forge a second line that
+	// reads as a real record, the hazard internal/controlplane/cmd/task.go
+	// guards against. Level is a column padded with %-*s, not content.
+	//
+	// Time is CLI-generated today, but it is escaped too: the keys are
+	// observed, not contracted, so a future passthrough must not become
+	// the one unescaped column.
+	for _, rec := range records {
+		fmt.Fprintf(rt.Stdout, "%s  %-*s  %s\n",
+			output.Sanitize(rec.Time), logLevelWidth,
+			output.Sanitize(rec.Level),
+			output.Sanitize(rec.Message))
+	}
+	// Last, so it survives a reader that keeps only the head and tail of
+	// a long output.
+	fmt.Fprint(rt.Stderr, logsSummary(kept, len(fetched), lf.active()))
+	fmt.Fprint(rt.Stderr, logsLimitNote(len(fetched), limit))
+	return nil
+}
+
+// logsSummary is the count line: how many records, over what span.
+func logsSummary(kept []map[string]interface{}, fetched int,
+	filtered bool,
+) string {
+	count := fmt.Sprintf("%d records", len(kept))
+	if filtered {
+		count = fmt.Sprintf("%d of %d fetched records match", len(kept),
+			fetched)
+	}
+	if len(kept) == 0 {
+		return count + ".\n"
+	}
+	oldest, newest, ok := logsSpan(kept)
+	if !ok {
+		return count + ".\n"
+	}
+	return fmt.Sprintf("%s, %s to %s.\n", count, oldest, newest)
+}
+
+// logsSpan reads the oldest and newest readable time, rendered as text
+// output renders a record's time. Order on the wire is not trusted.
+func logsSpan(
+	records []map[string]interface{},
+) (oldest, newest string, ok bool) {
+	lo, hi := math.Inf(1), math.Inf(-1)
+	for _, r := range records {
+		ms, isNum := r["time"].(float64)
+		if !isNum {
+			continue
+		}
+		lo = math.Min(lo, ms)
+		hi = math.Max(hi, ms)
+	}
+	if math.IsInf(lo, 1) {
+		return "", "", false
+	}
+	render := func(ms float64) string {
+		return time.UnixMilli(int64(ms)).UTC().Format(time.RFC3339)
+	}
+	return render(lo), render(hi), true
+}
+
+// logsLimitNote fires when a fetch filled its page, so older records in
+// the window may not have been read. A filter cannot see them either.
+func logsLimitNote(fetched, limit int) string {
+	if limit <= 0 {
+		limit = logsMaxLinesDefault
+	}
+	if fetched < limit {
+		return ""
+	}
+	fix := "move --end-time earlier to read them"
+	if limit < logsMaxLinesMax {
+		fix = fmt.Sprintf("raise --max-lines (%d at most) or move "+
+			"--end-time earlier to read them", logsMaxLinesMax)
+	}
+	return fmt.Sprintf("The fetch reached the --max-lines limit of %d, "+
+		"so older records in the window may not have been read; %s.\n",
+		limit, fix)
+}
+
+// validateMetricsEvery refuses a --every below one second, and any
+// --every with text output, which summarises every sample instead.
+func validateMetricsEvery(rt *module.Runtime, every time.Duration) error {
+	if !rt.Output.Structured() {
+		return newExitError("--every applies to -o json and -o yaml; "+
+			"text output already summarises every sample", ExitUsage)
+	}
+	if every < time.Second {
+		return newExitError(fmt.Sprintf(
+			"invalid --every value %s: expected 1s or more", every),
+			ExitUsage)
+	}
+	rt.DryRun.Pass("every %s accepted", every)
+	return nil
+}
+
+// thinSeries keeps, in each --every bucket of the time column, the rows
+// at that bucket's newest time, so instances sharing a timestamp stay
+// together. Buckets are aligned to the epoch, not to the first row. A
+// row with no readable time is kept, and a series with no time column
+// is returned whole: neither can be placed in a bucket.
+func thinSeries(s api.MetricSeries, every time.Duration) api.MetricSeries {
+	timeIdx := columnIndex(s.Columns, "time")
+	if timeIdx < 0 {
+		return s
+	}
+	width := float64(every.Milliseconds())
+	newest := map[float64]float64{}
+	for i := range s.Values {
+		if t, ok := sampleTime(s, timeIdx, i); ok {
+			b := math.Floor(t / width)
+			if cur, seen := newest[b]; !seen || t > cur {
+				newest[b] = t
+			}
+		}
+	}
+	out := s
+	out.Values = make([][]interface{}, 0, len(newest))
+	for i, row := range s.Values {
+		t, ok := sampleTime(s, timeIdx, i)
+		if !ok || newest[math.Floor(t/width)] == t {
+			out.Values = append(out.Values, row)
+		}
+	}
+	return out
+}
+
+// renderMetrics prints one metrics response, for database and branch
+// metrics alike. Text output is one row per metric: VALUE from the
+// newest complete sample, MIN and MAX across every sample.
+func renderMetrics(rt *module.Runtime, resp *api.MetricSeriesContainer,
+	f *pflag.FlagSet, every time.Duration,
+	window, startTime, endTime string,
+) error {
+	if rt.Output.Structured() {
+		if resp == nil || every == 0 {
+			return rt.Output.Print(resp, nil)
+		}
+		thinned := &api.MetricSeriesContainer{
+			Series: make([]api.MetricSeries, 0, len(resp.Series)),
+		}
+		for _, s := range resp.Series {
+			thinned.Series = append(thinned.Series, thinSeries(s, every))
+		}
+		return rt.Output.Print(thinned, nil)
+	}
+
+	var rows []output.Row
+	var notes []string
+	if resp != nil {
+		for _, s := range resp.Series {
+			latest, note := newestUsableSample(s)
+			if len(latest) == 0 {
+				continue
+			}
+			if note != "" {
+				notes = append(notes, note)
+			}
+			if n := singleSampleNote(s); n != "" {
+				notes = append(notes, n)
+			}
+			notes = append(notes, sampleCountNote(s))
+			for i, name := range s.Columns {
+				if i >= len(latest) {
+					break
+				}
+				lo, hi := columnRange(s, i)
+				rows = append(rows, metricRow{
+					name:  name,
+					value: metricfmt.Value(latest[i]),
+					min:   lo,
+					max:   hi,
+				})
+			}
+		}
+	}
+	if len(rows) == 0 {
+		fmt.Fprintln(rt.Stderr,
+			noMetricsMessage(f, window, startTime, endTime))
+		return nil
+	}
+	if err := rt.Output.Print(rows, databaseMetricColumns); err != nil {
+		return err
+	}
+	// After the table and on STDERR, so stdout stays a clean render and
+	// a note cannot be mistaken for a metric. Collected rather than
+	// printed inline because a container may carry more than one series.
+	for _, n := range notes {
+		fmt.Fprint(rt.Stderr, n)
+	}
+	return nil
+}
+
+// columnRange renders the smallest and largest numeric cell in one
+// column, or "-" for a column with none, such as instance_name.
+func columnRange(s api.MetricSeries, col int) (minCell, maxCell string) {
+	lo, hi := math.Inf(1), math.Inf(-1)
+	for _, row := range s.Values {
+		if col >= len(row) {
+			continue
+		}
+		v, ok := row[col].(float64)
+		if !ok {
+			continue
+		}
+		lo = math.Min(lo, v)
+		hi = math.Max(hi, v)
+	}
+	if math.IsInf(lo, 1) {
+		return metricMissing, metricMissing
+	}
+	return metricfmt.Value(lo), metricfmt.Value(hi)
+}
+
+// metricMissing fills MIN and MAX for a column with no numeric cell.
+const metricMissing = "-"
+
+// sampleCountNote says how many samples MIN and MAX cover, so a reader
+// knows the table summarises a window rather than one moment.
+func sampleCountNote(s api.MetricSeries) string {
+	return fmt.Sprintf("MIN and MAX span all %d samples in the window; "+
+		"VALUE is the one sample the time row names.\n", len(s.Values))
+}

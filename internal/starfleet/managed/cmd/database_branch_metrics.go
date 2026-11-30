@@ -3,10 +3,9 @@ package cmd
 import (
 	"context"
 	"fmt"
+	"time"
 
-	"github.com/pgEdge/pgedge-cli/internal/metricfmt"
 	"github.com/pgEdge/pgedge-cli/internal/module"
-	"github.com/pgEdge/pgedge-cli/internal/output"
 	"github.com/pgEdge/pgedge-cli/internal/starfleet/managed/api"
 	"github.com/spf13/cobra"
 )
@@ -18,7 +17,10 @@ import (
 // just at a path with a second ID segment -- so only the argument count,
 // the API call and the user-facing text differ.
 func newDatabaseBranchMetricsCmd(rt *module.Runtime) *cobra.Command {
-	var window, startTime, endTime string
+	var (
+		window, startTime, endTime string
+		every                      time.Duration
+	)
 	cmd := &cobra.Command{
 		Use:   "metrics <database_id> <branch_id>",
 		Short: "Read a branch's metrics",
@@ -27,10 +29,11 @@ collected for a branch. A branch's series never appear under its
 source database's metrics, and the source's series never appear here.
 
 Every other behaviour is shared with 'database metrics': --window,
---start-time and --end-time mean the same thing, the newest COMPLETE
-sample is what text mode shows, and the same notes fire on stderr for
-a tie between instances or a window narrow enough to hold only one
-sample. See 'pgedge llms starfleet managed database metrics' for the
+--start-time and --end-time mean the same thing, text mode's VALUE
+column comes from the newest COMPLETE sample with MIN and MAX across
+the window, --every thins json and yaml, and the same notes fire on
+stderr for a tie between instances or a window narrow enough to hold
+only one sample. See 'pgedge llms starfleet managed database metrics' for the
 full detail on sample selection and the publication lag.
 
 Both arguments take a full UUID.
@@ -42,6 +45,11 @@ Example:
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			f := cmd.Flags()
+			if f.Changed("every") {
+				if err := validateMetricsEvery(rt, every); err != nil {
+					return err
+				}
+			}
 			params := &api.GetBranchMetricsParams{}
 			if f.Changed("window") {
 				if err := validateMetricsWindow(rt, window); err != nil {
@@ -90,48 +98,8 @@ Example:
 				return err
 			}
 
-			if rt.Output.Structured() {
-				return rt.Output.Print(resp.JSON200, nil)
-			}
-
-			var rows []output.Row
-			var notes []string
-			if resp.JSON200 != nil {
-				for _, s := range resp.JSON200.Series {
-					latest, note := newestUsableSample(s)
-					if len(latest) == 0 {
-						continue
-					}
-					if note != "" {
-						notes = append(notes, note)
-					}
-					if n := singleSampleNote(s); n != "" {
-						notes = append(notes, n)
-					}
-					for i, name := range s.Columns {
-						if i >= len(latest) {
-							break
-						}
-						rows = append(rows, metricRow{
-							name:  name,
-							value: metricfmt.Value(latest[i]),
-						})
-					}
-				}
-			}
-			if len(rows) == 0 {
-				fmt.Fprintln(rt.Stderr,
-					noMetricsMessage(f, window, startTime, endTime))
-				return nil
-			}
-			if err := rt.Output.Print(
-				rows, databaseMetricColumns); err != nil {
-				return err
-			}
-			for _, n := range notes {
-				fmt.Fprint(rt.Stderr, n)
-			}
-			return nil
+			return renderMetrics(rt, resp.JSON200, f, every,
+				window, startTime, endTime)
 		},
 	}
 	f := cmd.Flags()
@@ -141,5 +109,7 @@ Example:
 		"Window start as an RFC3339 timestamp")
 	f.StringVar(&endTime, "end-time", "",
 		"Window end as an RFC3339 timestamp")
+	f.DurationVar(&every, "every", 0,
+		"With -o json or yaml, keep one sample per interval (e.g. 10m)")
 	return cmd
 }

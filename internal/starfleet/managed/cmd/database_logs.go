@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/pgEdge/pgedge-cli/internal/module"
-	"github.com/pgEdge/pgedge-cli/internal/output"
 	"github.com/pgEdge/pgedge-cli/internal/starfleet/managed/api"
 	"github.com/spf13/cobra"
 )
@@ -85,6 +84,7 @@ func newDatabaseLogsCmd(rt *module.Runtime) *cobra.Command {
 	var (
 		maxLines           int
 		startTime, endTime string
+		filter             logFilter
 	)
 	cmd := &cobra.Command{
 		Use:   "logs [<database_id>]",
@@ -105,6 +105,17 @@ in that position rather than failing.
 --max-lines takes 1 to 1000 and defaults, at the API, to 100. Bound an
 absolute window with --start-time and --end-time.
 
+--level keeps records at the named levels, comma-separated and matched
+in any case. --contains keeps records whose message holds the text, in
+any case. Both filter the records one fetch returned, in every output
+format. The API itself filters nothing, so a filter sees only the
+page --max-lines fetched, never older records in the window.
+
+Text output ends with a count on stderr: how many records printed and
+the span they cover, or how many of the fetched records matched a
+filter. When the fetch fills its --max-lines page, a second line says
+older records in the window may not have been read.
+
 An empty result means no records in the window, not a broken endpoint.
 
 The argument takes a full UUID. In a folder linked with 'database
@@ -116,10 +127,15 @@ Example:
     --max-lines 500
   pgedge starfleet managed database logs e5f6a7b8-c9d0-1234-efab-567890123456 -o json
   pgedge starfleet managed database logs e5f6a7b8-c9d0-1234-efab-567890123456 \
+    --max-lines 1000 --level error,fatal,panic
+  pgedge starfleet managed database logs e5f6a7b8-c9d0-1234-efab-567890123456 \
     --start-time 2026-08-17T00:00:00Z`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			f := cmd.Flags()
+			if err := validateLogFilter(rt, f, &filter); err != nil {
+				return err
+			}
 			params := &api.GetManagedDatabaseLogsParams{}
 			if f.Changed("max-lines") {
 				if err := validateLogsMaxLines(rt, maxLines); err != nil {
@@ -162,31 +178,11 @@ Example:
 				return err
 			}
 
-			if rt.Output.Structured() {
-				return rt.Output.Print(resp.JSON200, nil)
+			limit := 0
+			if params.MaxLines != nil {
+				limit = *params.MaxLines
 			}
-
-			if resp.JSON200 == nil || len(resp.JSON200.Logs) == 0 {
-				fmt.Fprintln(rt.Stderr, "No logs found.")
-				return nil
-			}
-			// Escaped, unlike byoc's log lines, which print a bare body
-			// under a `==> node <==` header. Here time, level and
-			// message share one line, so a newline in any of them would
-			// forge a second line that reads as a real record, the
-			// hazard internal/controlplane/cmd/task.go guards against.
-			// Level is a column padded with %-*s, not content.
-			//
-			// Time is CLI-generated today, but it is escaped too: the
-			// keys are observed, not contracted, so a future passthrough
-			// must not become the one unescaped column.
-			for _, rec := range databaseLogRecordsFrom(resp.JSON200.Logs) {
-				fmt.Fprintf(rt.Stdout, "%s  %-*s  %s\n",
-					output.Sanitize(rec.Time), logLevelWidth,
-					output.Sanitize(rec.Level),
-					output.Sanitize(rec.Message))
-			}
-			return nil
+			return renderLogs(rt, resp.JSON200, filter, limit)
 		},
 	}
 	f := cmd.Flags()
@@ -196,5 +192,6 @@ Example:
 		"Window start as an RFC3339 timestamp")
 	f.StringVar(&endTime, "end-time", "",
 		"Window end as an RFC3339 timestamp")
+	addLogFilterFlags(f, &filter)
 	return cmd
 }

@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/pgEdge/pgedge-cli/internal/metricfmt"
 	"github.com/pgEdge/pgedge-cli/internal/module"
@@ -37,7 +38,7 @@ const metricsIntervalMin = 1
 
 // databaseMetricColumns are the table headers. Two columns, not one per
 // metric: the series is ~36 columns wide, which no terminal renders.
-var databaseMetricColumns = []string{"METRIC", "VALUE"}
+var databaseMetricColumns = []string{"METRIC", "VALUE", "MIN", "MAX"}
 
 // newestUsableSample returns the newest sample with a value in every
 // column, or failing that the newest non-empty one, plus a note when
@@ -393,7 +394,10 @@ func validateMetricsWindow(rt *module.Runtime, v string) error {
 // --- metrics ---
 
 func newDatabaseMetricsCmd(rt *module.Runtime) *cobra.Command {
-	var window, startTime, endTime string
+	var (
+		window, startTime, endTime string
+		every                      time.Duration
+	)
 	cmd := &cobra.Command{
 		Use:   "metrics [<database_id>]",
 		Short: "Read a managed database's metrics",
@@ -408,10 +412,16 @@ column rather than trusting the row position. A row whose 'time' cell
 is not a number loses to any row whose is, wherever it sits; row
 position decides only where no row carries a readable 'time'.
 
-Text output cannot be that table, so it shows ONE sample transposed:
-one row per metric. Choose json or yaml to get every sample.
+Text output cannot be that table, so it prints one row per metric:
+VALUE from one sample, then MIN and MAX across every sample in the
+window, or '-' for a column with no numeric value such as
+instance_name. A line on stderr gives the number of samples MIN and
+MAX span. Choose json or yaml to get every sample. --every thins json
+and yaml to one sample per interval, the newest in each interval with
+intervals aligned to the epoch; it takes 1s or more and is refused with
+text output, which already covers every sample.
 
-The sample shown is the newest COMPLETE one, not simply the newest.
+The VALUE sample is the newest COMPLETE one, not simply the newest.
 The trailing bucket is often still being scraped, so its container
 metrics — CPU and memory among them — can arrive empty while every
 earlier sample is whole. The 'time' row says which sample you were
@@ -470,10 +480,17 @@ Example:
     --window 5,minutes
   pgedge starfleet managed database metrics e5f6a7b8-c9d0-1234-efab-567890123456 -o json
   pgedge starfleet managed database metrics e5f6a7b8-c9d0-1234-efab-567890123456 \
+    --window 1,day --every 10m -o json
+  pgedge starfleet managed database metrics e5f6a7b8-c9d0-1234-efab-567890123456 \
     --start-time 2026-08-17T00:00:00Z`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			f := cmd.Flags()
+			if f.Changed("every") {
+				if err := validateMetricsEvery(rt, every); err != nil {
+					return err
+				}
+			}
 			params := &api.GetManagedDatabaseMetricsParams{}
 			if f.Changed("window") {
 				if err := validateMetricsWindow(rt, window); err != nil {
@@ -518,52 +535,8 @@ Example:
 				return err
 			}
 
-			if rt.Output.Structured() {
-				return rt.Output.Print(resp.JSON200, nil)
-			}
-
-			var rows []output.Row
-			var notes []string
-			if resp.JSON200 != nil {
-				for _, s := range resp.JSON200.Series {
-					latest, note := newestUsableSample(s)
-					if len(latest) == 0 {
-						continue
-					}
-					if note != "" {
-						notes = append(notes, note)
-					}
-					if n := singleSampleNote(s); n != "" {
-						notes = append(notes, n)
-					}
-					for i, name := range s.Columns {
-						if i >= len(latest) {
-							break
-						}
-						rows = append(rows, metricRow{
-							name:  name,
-							value: metricfmt.Value(latest[i]),
-						})
-					}
-				}
-			}
-			if len(rows) == 0 {
-				fmt.Fprintln(rt.Stderr,
-					noMetricsMessage(f, window, startTime, endTime))
-				return nil
-			}
-			if err := rt.Output.Print(
-				rows, databaseMetricColumns); err != nil {
-				return err
-			}
-			// After the table and on STDERR, so stdout stays a clean
-			// two-column render and the note cannot be mistaken for a
-			// metric. Collected rather than printed inline because a
-			// container may carry more than one series.
-			for _, n := range notes {
-				fmt.Fprint(rt.Stderr, n)
-			}
-			return nil
+			return renderMetrics(rt, resp.JSON200, f, every,
+				window, startTime, endTime)
 		},
 	}
 	f := cmd.Flags()
@@ -573,15 +546,17 @@ Example:
 		"Window start as an RFC3339 timestamp")
 	f.StringVar(&endTime, "end-time", "",
 		"Window end as an RFC3339 timestamp")
+	f.DurationVar(&every, "every", 0,
+		"With -o json or yaml, keep one sample per interval (e.g. 10m)")
 	return cmd
 }
 
 // --- row adapter ---
 
 type metricRow struct {
-	name, value string
+	name, value, min, max string
 }
 
 func (r metricRow) Columns() []string {
-	return []string{r.name, r.value}
+	return []string{r.name, r.value, r.min, r.max}
 }

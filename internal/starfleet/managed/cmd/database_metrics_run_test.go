@@ -43,7 +43,7 @@ func TestDatabaseMetricsRun(t *testing.T) {
 			}
 		}
 		// The older sample's distinctive value must NOT appear.
-		if strings.Contains(got, "270.734698") {
+		if valueColumnHas(got, "270.734698") {
 			t.Errorf("rendered the oldest sample, not the newest:\n%s", got)
 		}
 	})
@@ -145,11 +145,11 @@ func TestDatabaseMetricsRun(t *testing.T) {
 			}
 			// The partial row's own timestamp must not be shown, or the
 			// reader cannot tell which sample the values came from.
-			if strings.Contains(got, "1786992450000") {
+			if valueColumnHas(got, "1786992450000") {
 				t.Errorf("rendered the partial newest sample:\n%s", got)
 			}
 			// And the older complete sample must not win over the newer.
-			if strings.Contains(got, "111.5") {
+			if valueColumnHas(got, "111.5") {
 				t.Errorf("fell back further than necessary:\n%s", got)
 			}
 		})
@@ -429,9 +429,22 @@ func TestDatabaseMetricsTieAndOrdering(t *testing.T) {
 				t.Errorf("stdout = %q, want the sample at the later "+
 					"time regardless of its row position", out.String())
 			}
-			if strings.Contains(out.String(), "270.734698") {
+			if valueColumnHas(out.String(), "270.734698") {
 				t.Errorf("stdout = %q, rendered the older sample",
 					out.String())
 			}
 		})
+}
+
+// valueColumnHas reports whether want is a cell in the VALUE column of
+// a rendered metrics table. MIN and MAX span every sample, so an older
+// sample's value legitimately appears there; only VALUE names the one
+// sample shown.
+func valueColumnHas(table, want string) bool {
+	for _, line := range strings.Split(table, "\n")[1:] {
+		if f := strings.Fields(line); len(f) > 1 && f[1] == want {
+			return true
+		}
+	}
+	return false
 }

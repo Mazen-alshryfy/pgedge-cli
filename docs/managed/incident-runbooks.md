@@ -156,8 +156,9 @@ platform side first, because it shows the database's size over time.
     The series is one column per metric, around thirty-six of them,
     and one row per sample. Database size sits in it beside container
     CPU and memory. Text output cannot print a table that wide, so it
-    transposes one sample into METRIC and VALUE columns. That sample
-    is the newest complete one, not the newest. The trailing
+    prints one row per metric: VALUE from one sample, and MIN and MAX
+    across the window. The VALUE sample is the newest complete one,
+    not the newest. The trailing
     bucket is often still being scraped, so its container metrics can
     arrive empty. The time row names the sample you were given.
     Choose `-o json` for every sample in the window.

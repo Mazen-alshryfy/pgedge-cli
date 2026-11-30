@@ -16,6 +16,7 @@ Read a managed database's metrics
 | Flag | Required | Default | Description |
 |------|----------|---------|-------------|
 | `--end-time string` | No |  | Window end as an RFC3339 timestamp |
+| `--every duration` | No |  | With -o json or yaml, keep one sample per interval (e.g. 10m) |
 | `--start-time string` | No |  | Window start as an RFC3339 timestamp |
 | `--window string` | No |  | Relative lookback window, in value,unit form (1 or more) |
 
@@ -26,12 +27,18 @@ Read a managed database's metrics
 Read the Postgres and container metrics collected for a managed
 database. The API answers with one wide series, around 36 columns, one
 per metric, and one row per sample. Text output cannot be that table,
-so it prints one sample transposed, one row per metric, and `-o json`
-or `-o yaml` returns every sample. `docs/managed/logs-and-metrics.md`
+so it prints one row per metric with three values: VALUE from one
+sample, then MIN and MAX across every sample in the window, or `-` for
+a column with no numeric value. A stderr line
+gives the sample count. `-o json` or `-o yaml` returns every sample,
+and `--every 10m` thins them to the newest sample in each ten-minute
+interval, aligned to the epoch. `--every` takes `1s` or more and is
+exit 2 with text output. A day of raw samples is several hundred KB of
+JSON, so pass `--every` when reading more than an hour. `docs/managed/logs-and-metrics.md`
 of the pgEdge/pgedge-cli repository describes the series, the window
 rules, the collector's lag and the metrics a narrow window omits.
 
-The sample shown is the newest complete one, chosen by its `time` cell
+The VALUE sample is the newest complete one, chosen by its `time` cell
 rather than its row position, because nothing guarantees the row order
 and the trailing bucket is often still being scraped. Where no row
 holds a readable `time`, the last row is shown. When no sample is
