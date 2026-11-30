@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -175,5 +176,31 @@ func TestZshRCOnlyDropsTheLegacyLineBesideTheCurrentOne(t *testing.T) {
 				t.Error("current line was removed")
 			}
 		})
+	}
+}
+
+func TestZshRCOnlyKeepsTheLegacyLineWhenTheAppendFails(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("read-only bits stop neither Windows owners nor root")
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if err := appendRCLine(zshrcPath(home), zshLegacyLoaderLine); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(zshrcPath(home), 0o400); err != nil {
+		t.Fatal(err)
+	}
+	var out, in bytes.Buffer
+	if err := runCompletionInstallWith(installCmd(t, &out, &in),
+		"zsh", false, true, true, false); err == nil {
+		t.Fatal("want an error writing a read-only ~/.zshrc")
+	}
+	legacy, err := fileContainsLine(zshrcPath(home), zshLegacyLoaderLine)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !legacy {
+		t.Error("the failed install removed the legacy line")
 	}
 }

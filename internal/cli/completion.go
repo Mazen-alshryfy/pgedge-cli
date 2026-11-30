@@ -326,13 +326,15 @@ func installRCOnly(
 				"ready.\n", displayPath(rcPath, home))
 		return nil
 	}
+	// Append before removing: a failed append must not cost the user
+	// the line they had.
+	if err := appendRCLine(rcPath, line); err != nil {
+		return err
+	}
 	if shell == "zsh" {
 		if err := removeRCLine(rcPath, zshLegacyLoaderLine); err != nil {
 			return err
 		}
-	}
-	if err := appendRCLine(rcPath, line); err != nil {
-		return err
 	}
 	fmt.Fprintf(out, "Added the loader line to %s. %s\n",
 		displayPath(rcPath, home), restartHint(shell))
