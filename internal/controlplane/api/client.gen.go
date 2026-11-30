@@ -327,6 +327,27 @@ func (e DatabaseConnectionTargetSessionAttrs) Valid() bool {
 	}
 }
 
+// Defines values for DatabaseLocaleProvider.
+const (
+	DatabaseLocaleProviderBuiltin DatabaseLocaleProvider = "builtin"
+	DatabaseLocaleProviderIcu     DatabaseLocaleProvider = "icu"
+	DatabaseLocaleProviderLibc    DatabaseLocaleProvider = "libc"
+)
+
+// Valid indicates whether the value is a known member of the DatabaseLocaleProvider enum.
+func (e DatabaseLocaleProvider) Valid() bool {
+	switch e {
+	case DatabaseLocaleProviderBuiltin:
+		return true
+	case DatabaseLocaleProviderIcu:
+		return true
+	case DatabaseLocaleProviderLibc:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DatabaseSummaryState.
 const (
 	DatabaseSummaryStateAvailable DatabaseSummaryState = "available"
@@ -462,6 +483,33 @@ func (e InstanceState) Valid() bool {
 	case InstanceStateStopped:
 		return true
 	case InstanceStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PgEdgeVersionStability.
+const (
+	PgEdgeVersionStabilityBeta       PgEdgeVersionStability = "beta"
+	PgEdgeVersionStabilityDeprecated PgEdgeVersionStability = "deprecated"
+	PgEdgeVersionStabilityDev        PgEdgeVersionStability = "dev"
+	PgEdgeVersionStabilityRc         PgEdgeVersionStability = "rc"
+	PgEdgeVersionStabilityStable     PgEdgeVersionStability = "stable"
+)
+
+// Valid indicates whether the value is a known member of the PgEdgeVersionStability enum.
+func (e PgEdgeVersionStability) Valid() bool {
+	switch e {
+	case PgEdgeVersionStabilityBeta:
+		return true
+	case PgEdgeVersionStabilityDeprecated:
+		return true
+	case PgEdgeVersionStabilityDev:
+		return true
+	case PgEdgeVersionStabilityRc:
+		return true
+	case PgEdgeVersionStabilityStable:
 		return true
 	default:
 		return false
@@ -887,7 +935,7 @@ type APIError struct {
 
 // ApplyUpgradeRequest defines model for ApplyUpgradeRequest.
 type ApplyUpgradeRequest struct {
-	// Image Full container image reference of the upgrade target. Must match the image field of a stable manifest entry in the same Postgres major / Spock major bucket as the current version and be strictly newer.
+	// Image Full container image reference of the upgrade target. Must match the image field of a manifest entry whose stability allows it as an upgrade target (stable, rc, or deprecated) in the same Postgres major / Spock major bucket as the current version and be strictly newer.
 	Image string `json:"image"`
 }
 
@@ -1239,6 +1287,30 @@ type DatabaseConnection struct {
 // DatabaseConnectionTargetSessionAttrs Optional libpq target_session_attrs value. When set, overrides the default derived from the service config. Valid values: primary, prefer-standby, standby, read-write, any.
 type DatabaseConnectionTargetSessionAttrs string
 
+// DatabaseLocale defines model for DatabaseLocale.
+type DatabaseLocale struct {
+	// Encoding The character set encoding for the database.
+	Encoding *string `json:"encoding,omitempty"`
+
+	// IcuLocale The ICU locale for the database, e.g. 'de-DE'. Required when provider is 'icu', and only valid with that provider.
+	IcuLocale *string `json:"icu_locale,omitempty"`
+
+	// LcCollate The collation order (LC_COLLATE) for the database. Overrides 'locale'.
+	LcCollate *string `json:"lc_collate,omitempty"`
+
+	// LcCtype The character classification (LC_CTYPE) for the database. Overrides 'locale'.
+	LcCtype *string `json:"lc_ctype,omitempty"`
+
+	// Locale The default locale for the database. Sets the default for lc_collate and lc_ctype, and is used as the locale for the 'builtin' provider.
+	Locale *string `json:"locale,omitempty"`
+
+	// Provider The locale provider to use for the database. The 'builtin' provider requires Postgres 17 or later.
+	Provider *DatabaseLocaleProvider `json:"provider,omitempty"`
+}
+
+// DatabaseLocaleProvider The locale provider to use for the database. The 'builtin' provider requires Postgres 17 or later.
+type DatabaseLocaleProvider string
+
 // DatabaseNodeSpec2 defines model for DatabaseNodeSpec2.
 type DatabaseNodeSpec2 struct {
 	BackupConfig *BackupConfigSpec `json:"backup_config,omitempty"`
@@ -1554,6 +1626,7 @@ type DatabaseSpec2 struct {
 
 	// DatabaseUsers The users to create for this database.
 	DatabaseUsers *[]DatabaseUserSpec `json:"database_users,omitempty"`
+	Locale        *DatabaseLocale     `json:"locale,omitempty"`
 
 	// Memory The amount of memory in SI or IEC notation to allocate for the database and to use for tuning Postgres. Defaults to the total available memory on the host. Whether this limit is enforced depends on the orchestrator.
 	Memory *string `json:"memory,omitempty"`
@@ -1587,7 +1660,7 @@ type DatabaseSpec2 struct {
 	// Services Service instances to run alongside the database (e.g., MCP servers).
 	Services *[]ServiceSpec2 `json:"services,omitempty"`
 
-	// SpockVersion The major version of the Spock extension.
+	// SpockVersion The major version of the Spock extension. Defaults to the Spock version of the hosts' default version. Absent when the database does not use Spock, which is only supported for single-node databases.
 	SpockVersion *string `json:"spock_version,omitempty"`
 }
 
@@ -1603,6 +1676,7 @@ type DatabaseSpec3 struct {
 
 	// DatabaseUsers The users to create for this database.
 	DatabaseUsers *[]DatabaseUserSpec `json:"database_users,omitempty"`
+	Locale        *DatabaseLocale     `json:"locale,omitempty"`
 
 	// Memory The amount of memory in SI or IEC notation to allocate for the database and to use for tuning Postgres. Defaults to the total available memory on the host. Whether this limit is enforced depends on the orchestrator.
 	Memory *string `json:"memory,omitempty"`
@@ -1636,7 +1710,7 @@ type DatabaseSpec3 struct {
 	// Services Service instances to run alongside the database (e.g., MCP servers).
 	Services *[]ServiceSpec3 `json:"services,omitempty"`
 
-	// SpockVersion The major version of the Spock extension.
+	// SpockVersion The major version of the Spock extension. Defaults to the Spock version of the hosts' default version. Absent when the database does not use Spock, which is only supported for single-node databases.
 	SpockVersion *string `json:"spock_version,omitempty"`
 }
 
@@ -1652,6 +1726,7 @@ type DatabaseSpec4 struct {
 
 	// DatabaseUsers The users to create for this database.
 	DatabaseUsers *[]DatabaseUserSpec `json:"database_users,omitempty"`
+	Locale        *DatabaseLocale     `json:"locale,omitempty"`
 
 	// Memory The amount of memory in SI or IEC notation to allocate for the database and to use for tuning Postgres. Defaults to the total available memory on the host. Whether this limit is enforced depends on the orchestrator.
 	Memory *string `json:"memory,omitempty"`
@@ -1685,7 +1760,7 @@ type DatabaseSpec4 struct {
 	// Services Service instances to run alongside the database (e.g., MCP servers).
 	Services *[]ServiceSpec4 `json:"services,omitempty"`
 
-	// SpockVersion The major version of the Spock extension.
+	// SpockVersion The major version of the Spock extension. Defaults to the Spock version of the hosts' default version. Absent when the database does not use Spock, which is only supported for single-node databases.
 	SpockVersion *string `json:"spock_version,omitempty"`
 }
 
@@ -1701,6 +1776,7 @@ type DatabaseSpec5 struct {
 
 	// DatabaseUsers The users to create for this database.
 	DatabaseUsers *[]DatabaseUserSpec `json:"database_users,omitempty"`
+	Locale        *DatabaseLocale     `json:"locale,omitempty"`
 
 	// Memory The amount of memory in SI or IEC notation to allocate for the database and to use for tuning Postgres. Defaults to the total available memory on the host. Whether this limit is enforced depends on the orchestrator.
 	Memory *string `json:"memory,omitempty"`
@@ -1734,7 +1810,7 @@ type DatabaseSpec5 struct {
 	// Services Service instances to run alongside the database (e.g., MCP servers).
 	Services *[]ServiceSpec5 `json:"services,omitempty"`
 
-	// SpockVersion The major version of the Spock extension.
+	// SpockVersion The major version of the Spock extension. Defaults to the Spock version of the hosts' default version. Absent when the database does not use Spock, which is only supported for single-node databases.
 	SpockVersion *string `json:"spock_version,omitempty"`
 }
 
@@ -1750,6 +1826,7 @@ type DatabaseSpec6 struct {
 
 	// DatabaseUsers The users to create for this database.
 	DatabaseUsers *[]DatabaseUserSpec `json:"database_users,omitempty"`
+	Locale        *DatabaseLocale     `json:"locale,omitempty"`
 
 	// Memory The amount of memory in SI or IEC notation to allocate for the database and to use for tuning Postgres. Defaults to the total available memory on the host. Whether this limit is enforced depends on the orchestrator.
 	Memory *string `json:"memory,omitempty"`
@@ -1783,7 +1860,7 @@ type DatabaseSpec6 struct {
 	// Services Service instances to run alongside the database (e.g., MCP servers).
 	Services *[]ServiceSpec6 `json:"services,omitempty"`
 
-	// SpockVersion The major version of the Spock extension.
+	// SpockVersion The major version of the Spock extension. Defaults to the Spock version of the hosts' default version. Absent when the database does not use Spock, which is only supported for single-node databases.
 	SpockVersion *string `json:"spock_version,omitempty"`
 }
 
@@ -1799,6 +1876,7 @@ type DatabaseSpec7 struct {
 
 	// DatabaseUsers The users to create for this database.
 	DatabaseUsers *[]DatabaseUserSpec `json:"database_users,omitempty"`
+	Locale        *DatabaseLocale     `json:"locale,omitempty"`
 
 	// Memory The amount of memory in SI or IEC notation to allocate for the database and to use for tuning Postgres. Defaults to the total available memory on the host. Whether this limit is enforced depends on the orchestrator.
 	Memory *string `json:"memory,omitempty"`
@@ -1832,7 +1910,7 @@ type DatabaseSpec7 struct {
 	// Services Service instances to run alongside the database (e.g., MCP servers).
 	Services *[]ServiceSpec7 `json:"services,omitempty"`
 
-	// SpockVersion The major version of the Spock extension.
+	// SpockVersion The major version of the Spock extension. Defaults to the Spock version of the hosts' default version. Absent when the database does not use Spock, which is only supported for single-node databases.
 	SpockVersion *string `json:"spock_version,omitempty"`
 }
 
@@ -1848,6 +1926,7 @@ type DatabaseSpec8 struct {
 
 	// DatabaseUsers The users to create for this database.
 	DatabaseUsers *[]DatabaseUserSpec `json:"database_users,omitempty"`
+	Locale        *DatabaseLocale     `json:"locale,omitempty"`
 
 	// Memory The amount of memory in SI or IEC notation to allocate for the database and to use for tuning Postgres. Defaults to the total available memory on the host. Whether this limit is enforced depends on the orchestrator.
 	Memory *string `json:"memory,omitempty"`
@@ -1881,7 +1960,7 @@ type DatabaseSpec8 struct {
 	// Services Service instances to run alongside the database (e.g., MCP servers).
 	Services *[]ServiceSpec8 `json:"services,omitempty"`
 
-	// SpockVersion The major version of the Spock extension.
+	// SpockVersion The major version of the Spock extension. Defaults to the Spock version of the hosts' default version. Absent when the database does not use Spock, which is only supported for single-node databases.
 	SpockVersion *string `json:"spock_version,omitempty"`
 }
 
@@ -2171,9 +2250,15 @@ type PgEdgeVersion struct {
 	// PostgresVersion The Postgres major and minor version.
 	PostgresVersion string `json:"postgres_version"`
 
-	// SpockVersion The Spock major version.
-	SpockVersion string `json:"spock_version"`
+	// SpockVersion The Spock major version. Absent when Spock is not installed for this Postgres version.
+	SpockVersion *string `json:"spock_version,omitempty"`
+
+	// Stability Release stability of the manifest image backing this version. Only `stable` is selected automatically for a new database; `stable`, `rc`, and `deprecated` may be applied as an explicit image upgrade; `beta` and `dev` are opt-in for new databases only. `dev` is a mutable tag whose contents can change under a running deployment. May be absent for hosts that do not report it.
+	Stability *PgEdgeVersionStability `json:"stability,omitempty"`
 }
+
+// PgEdgeVersionStability Release stability of the manifest image backing this version. Only `stable` is selected automatically for a new database; `stable`, `rc`, and `deprecated` may be applied as an explicit image upgrade; `beta` and `dev` are opt-in for new databases only. `dev` is a mutable tag whose contents can change under a running deployment. May be absent for hosts that do not report it.
+type PgEdgeVersionStability string
 
 // PortMapping Port mapping information for a service instance.
 type PortMapping struct {
@@ -2193,6 +2278,12 @@ type RemoveHostResponse struct {
 
 	// UpdateDatabaseTasks The tasks that will update databases affected by the host removal.
 	UpdateDatabaseTasks []Task `json:"update_database_tasks"`
+}
+
+// RestartInstanceRequestBody defines model for RestartInstanceRequestBody.
+type RestartInstanceRequestBody struct {
+	// ScheduledAt The time at which the restart is scheduled.
+	ScheduledAt *time.Time `json:"scheduled_at,omitempty"`
 }
 
 // RestartInstanceResponse Response containing the restart task
@@ -2812,12 +2903,6 @@ type UpdateDatabaseParams struct {
 	RemoveHost *[]string `form:"remove_host,omitempty" json:"remove_host,omitempty"`
 }
 
-// RestartInstanceJSONBody defines parameters for RestartInstance.
-type RestartInstanceJSONBody struct {
-	// ScheduledAt The time at which the restart is scheduled.
-	ScheduledAt *time.Time `json:"scheduled_at,omitempty"`
-}
-
 // StartInstanceParams defines parameters for StartInstance.
 type StartInstanceParams struct {
 	// Force Force starting an instance even if database in an unmodifiable state
@@ -2930,7 +3015,7 @@ type CreateDatabaseJSONRequestBody = CreateDatabaseRequest2
 type UpdateDatabaseJSONRequestBody = UpdateDatabaseRequest2
 
 // RestartInstanceJSONRequestBody defines body for RestartInstance for application/json ContentType.
-type RestartInstanceJSONRequestBody RestartInstanceJSONBody
+type RestartInstanceJSONRequestBody = RestartInstanceRequestBody
 
 // BackupDatabaseNodeJSONRequestBody defines body for BackupDatabaseNode for application/json ContentType.
 type BackupDatabaseNodeJSONRequestBody = BackupOptions

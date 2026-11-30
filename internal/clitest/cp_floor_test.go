@@ -12,14 +12,13 @@ import (
 	"github.com/pgEdge/pgedge-cli/internal/controlplane/svccfg"
 )
 
-// controlplaneTagFromSource parses the `CP_TAG=` pin out of openapi/SOURCE (repo
-// root relative to this package), the file `make vendor-spec` and its
-// hand-written re-vendor instructions both point at as the Control
-// Plane revision this repo is built against. It fails the test if the
-// file is unreadable or the pin is missing — the sync check has
-// nothing to compare against otherwise, and a silent skip would let
-// the floor and the pin drift with no signal.
-func controlplaneTagFromSource(t *testing.T) string {
+// sourceValue parses the `<key>=` line out of openapi/SOURCE (repo
+// root relative to this package): CP_TAG, the Control Plane revision
+// the spec and svccfg are read from, or CP_FLOOR, the oldest supported
+// one. It fails the test if the file is unreadable or the line is
+// missing — the sync check has nothing to compare against otherwise,
+// and a silent skip would let the pin drift with no signal.
+func sourceValue(t *testing.T, key string) string {
 	t.Helper()
 	path := filepath.Join("..", "..", "openapi", "SOURCE")
 	f, err := os.Open(path)
@@ -31,15 +30,15 @@ func controlplaneTagFromSource(t *testing.T) string {
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
-		if !strings.HasPrefix(line, "CP_TAG=") {
+		if !strings.HasPrefix(line, key+"=") {
 			continue
 		}
-		return strings.TrimPrefix(line, "CP_TAG=")
+		return strings.TrimPrefix(line, key+"=")
 	}
 	if err := sc.Err(); err != nil {
 		t.Fatalf("read %s: %v", path, err)
 	}
-	t.Fatalf("%s has no CP_TAG= line", path)
+	t.Fatalf("%s has no %s= line", path, key)
 	return ""
 }
 
@@ -92,12 +91,9 @@ func controlplaneLLMSProse(t *testing.T) string {
 // support floor (cpcmd.SupportFloor) silently drifting from the two
 // places that must agree with it:
 //
-//   - openapi/SOURCE's CP_TAG pin — the revision the vendored
-//     control-plane.json (and so internal/controlplane/api) actually comes from.
-//     Bumping one without the other would leave the CLI enforcing a
-//     floor that no longer matches what it was built against, in either
-//     direction (see internal/controlplane/cmd/floor.go's doc comment on
-//     SupportFloor for why this must never happen silently).
+//   - openapi/SOURCE's CP_FLOOR line, which the re-vendor procedure
+//     there reads, so a spec bump cannot move the floor by accident
+//     and a floor change has to be made in both places.
 //   - the controlplane reference's hand-written prose, which states
 //     the floor as a literal version four times — twice in the index,
 //     once each on llms/doctor.txt and llms/version.txt. Those
@@ -107,12 +103,10 @@ func controlplaneLLMSProse(t *testing.T) string {
 //     them stating the old floor after a bump, and the reference would
 //     be confidently wrong while every other gate stayed green.
 func TestControlplaneSupportFloorMatchesSource(t *testing.T) {
-	tag := controlplaneTagFromSource(t)
-	wantFloor := strings.TrimPrefix(strings.TrimPrefix(tag, "v"), "V")
-	if wantFloor != cpcmd.SupportFloor {
-		t.Errorf("openapi/SOURCE CP_TAG=%s (floor %s) but "+
-			"cpcmd.SupportFloor = %s — bump both together",
-			tag, wantFloor, cpcmd.SupportFloor)
+	if floor := sourceValue(t, "CP_FLOOR"); floor != cpcmd.SupportFloor {
+		t.Errorf("openapi/SOURCE CP_FLOOR=%s but "+
+			"cpcmd.SupportFloor = %s — change both together",
+			floor, cpcmd.SupportFloor)
 	}
 
 	matches := controlplaneFloorProseRe.FindAllStringSubmatch(controlplaneLLMSProse(t), -1)
@@ -135,22 +129,21 @@ func TestControlplaneSupportFloorMatchesSource(t *testing.T) {
 	}
 }
 
-// TestServiceConfigKeysFloorMatchesSupportFloor guards the OTHER half
-// of the CP_TAG pin: internal/controlplane/svccfg is a hand-written mirror of
-// CP's service-config key sets read at a specific tag (its package doc
+// TestServiceConfigKeysFloorMatchesSourceTag guards the CP_TAG pin:
+// internal/controlplane/svccfg is a hand-written mirror of CP's
+// service-config key sets read at a specific tag (its package doc
 // comment states the manual re-read discipline), and svccfg.KeysFloor
-// records which tag that was. If cpcmd.SupportFloor moves without
-// svccfg being re-read and KeysFloor bumped alongside it, the CLI would
-// silently gate `database init` templates against a stale key
-// inventory for whatever version gap opened up — modelled on
-// TestControlplaneSupportFloorMatchesSource above, which guards the sibling case
-// (the vendored OpenAPI spec vs. the enforced floor).
-func TestServiceConfigKeysFloorMatchesSupportFloor(t *testing.T) {
-	if svccfg.KeysFloor != cpcmd.SupportFloor {
-		t.Errorf("svccfg.KeysFloor = %s but cpcmd.SupportFloor = %s — "+
+// records which tag that was. If CP_TAG moves without svccfg being
+// re-read and KeysFloor bumped alongside it, the CLI would silently
+// gate `database init` templates against a stale key inventory.
+func TestServiceConfigKeysFloorMatchesSourceTag(t *testing.T) {
+	tag := sourceValue(t, "CP_TAG")
+	want := strings.TrimPrefix(strings.TrimPrefix(tag, "v"), "V")
+	if svccfg.KeysFloor != want {
+		t.Errorf("svccfg.KeysFloor = %s but openapi/SOURCE CP_TAG=%s — "+
 			"re-read internal/controlplane/svccfg's three CP source files at "+
 			"the new tag (see its package doc comment), reconcile any "+
-			"drift with scripts/cp-service-keys.sh, then bump both",
-			svccfg.KeysFloor, cpcmd.SupportFloor)
+			"drift with scripts/cp-service-keys.sh, then bump KeysFloor",
+			svccfg.KeysFloor, tag)
 	}
 }

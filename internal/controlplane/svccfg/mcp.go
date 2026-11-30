@@ -2,7 +2,7 @@ package svccfg
 
 // MCPServiceUser mirrors control-plane
 // server/internal/database/mcp_service_config.go:13-16
-// (MCPServiceUser) at v0.10.0 (openapi/SOURCE CP_TAG): one entry of
+// (MCPServiceUser) at v1.0.0-rc.1 (openapi/SOURCE CP_TAG): one entry of
 // the mcp config's bootstrap-only init_users list.
 type MCPServiceUser struct {
 	Username string `json:"username"`
@@ -10,10 +10,10 @@ type MCPServiceUser struct {
 }
 
 // MCPConfig mirrors control-plane
-// server/internal/database/mcp_service_config.go:20-63
-// (MCPServiceConfig) at v0.10.0 (openapi/SOURCE CP_TAG), the typed form
-// CP parses ServiceSpec.Config into after validation
-// (ParseMCPServiceConfig, :102-383). Field names, order and json tags
+// server/internal/database/mcp_service_config.go:20-71
+// (MCPServiceConfig) at v1.0.0-rc.1 (openapi/SOURCE CP_TAG), the typed
+// form CP parses ServiceSpec.Config into after validation
+// (ParseMCPServiceConfig, :119-425). Field names, order and json tags
 // are copied verbatim. It is never (de)serialized against a real
 // service; it exists to put every mcp key in the controlplane truth
 // universe of TestSkillDocsFieldClaimsMatchStructs and to be diffed
@@ -29,6 +29,7 @@ type MCPConfig struct {
 	LLMModel        string  `json:"llm_model"`
 	AnthropicAPIKey *string `json:"anthropic_api_key,omitempty"`
 	OpenAIAPIKey    *string `json:"openai_api_key,omitempty"`
+	GeminiAPIKey    *string `json:"gemini_api_key,omitempty"`
 	OllamaURL       *string `json:"ollama_url,omitempty"`
 
 	// Optional - security
@@ -63,30 +64,41 @@ type MCPConfig struct {
 	KBEmbeddingModel    *string `json:"kb_embedding_model,omitempty"`
 	KBEmbeddingAPIKey   *string `json:"kb_embedding_api_key,omitempty"`
 	KBDatabaseHostPath  *string `json:"kb_database_host_path,omitempty"`
+
+	// Optional - audit trace logging
+	AuditTraceEnabled      *bool `json:"audit_trace_enabled,omitempty"`
+	AuditTraceMetadataOnly *bool `json:"audit_trace_metadata_only,omitempty"`
 }
 
 // mcpKeys mirrors mcpKnownKeys
-// (server/internal/database/mcp_service_config.go:66-94) at v0.10.0,
-// 27 keys, plus the conditional/secret/bootstrap rules CP enforces in
-// ParseMCPServiceConfig (same file, :102-383) that a flat key list
-// cannot express:
+// (server/internal/database/mcp_service_config.go:74-105) at
+// v1.0.0-rc.1, 30 keys, plus the conditional/secret/bootstrap rules CP
+// enforces in ParseMCPServiceConfig (same file, :119-425) that a flat
+// key list cannot express:
 //
-//   - :200-205 — with llm_enabled false or absent, llm_provider,
-//     llm_model, anthropic_api_key, openai_api_key, llm_temperature and
-//     llm_max_tokens are all REJECTED, not merely optional.
-//   - :206-218 — ollama_url is shared with embeddings: rejected under
+//   - :223-230 — with llm_enabled false or absent, llm_provider,
+//     llm_model, anthropic_api_key, openai_api_key, gemini_api_key,
+//     llm_temperature and llm_max_tokens are all REJECTED, not merely
+//     optional.
+//   - :231-243 — ollama_url is shared with embeddings: rejected under
 //     the same rule unless embedding_provider == "ollama".
-//   - :157-178 — provider -> credential: anthropic -> anthropic_api_key,
-//     openai -> openai_api_key, ollama -> ollama_url, each required
-//     once llm_enabled is true and that provider is chosen.
-//   - :304-311 — with kb_enabled false or absent, the four other kb_*
+//   - :174-203 — provider -> credential: anthropic -> anthropic_api_key,
+//     openai -> openai_api_key, gemini -> gemini_api_key, ollama ->
+//     ollama_url, each required on create once llm_enabled is true and
+//     that provider is chosen.
+//   - :331-338 — with kb_enabled false or absent, the four other kb_*
 //     keys are rejected.
-//   - :269-273 — kb_enabled: true and disable_search_knowledgebase:
+//   - :295-298 — kb_enabled: true and disable_search_knowledgebase:
 //     true is a hard conflict.
-//   - :329-347 — embedding_provider requires embedding_model, plus
-//     embedding_api_key (voyage/openai) or ollama_url (ollama).
-//   - :109-116 — init_token and init_users are bootstrap-only: rejected
+//   - :346-375 — embedding_provider requires embedding_model, plus
+//     embedding_api_key (voyage/openai/gemini) or ollama_url (ollama).
+//   - :125-133 — init_token and init_users are bootstrap-only: rejected
 //     on update, accepted on create.
+//   - :378-387 — audit_trace_metadata_only is rejected unless
+//     audit_trace_enabled is true.
+//
+// gemini, gemini_api_key and the audit_trace_* keys are new since
+// v0.10.0, whose parser rejects them as unknown.
 //
 // config: {} is valid for mcp — every key here is optional absent
 // llm_enabled/kb_enabled being turned on.
@@ -94,7 +106,7 @@ var mcpKeys = []KeyMeta{
 	{Name: "llm_enabled",
 		Doc: "enables the LLM proxy tools; default false"},
 	{Name: "llm_provider", Required: true, ConditionalOn: "llm_enabled",
-		Enum: []string{"anthropic", "openai", "ollama"},
+		Enum: []string{"anthropic", "openai", "gemini", "ollama"},
 		Doc:  "required when llm_enabled is true; rejected otherwise"},
 	{Name: "llm_model", Required: true, ConditionalOn: "llm_enabled",
 		Doc: "required when llm_enabled is true; rejected otherwise"},
@@ -102,6 +114,8 @@ var mcpKeys = []KeyMeta{
 		Doc: "required when llm_provider is anthropic"},
 	{Name: "openai_api_key", ConditionalOn: "llm_enabled", Secret: true,
 		Doc: "required when llm_provider is openai"},
+	{Name: "gemini_api_key", ConditionalOn: "llm_enabled", Secret: true,
+		Doc: "required when llm_provider is gemini"},
 	{Name: "ollama_url", ConditionalOn: "llm_enabled",
 		Doc: "required when llm_provider is ollama, or when " +
 			"embedding_provider is ollama"},
@@ -113,13 +127,14 @@ var mcpKeys = []KeyMeta{
 		Doc: "bootstrap users ({username,password}); create-time " +
 			"only, rejected on update"},
 	{Name: "embedding_provider",
-		Enum: []string{"voyage", "openai", "ollama"},
+		Enum: []string{"voyage", "openai", "gemini", "ollama"},
 		Doc:  "embedding provider for the similarity_search tool"},
 	{Name: "embedding_model", ConditionalOn: "embedding_provider",
 		Doc: "required when embedding_provider is set"},
 	{Name: "embedding_api_key", ConditionalOn: "embedding_provider",
 		Secret: true,
-		Doc:    "required when embedding_provider is voyage or openai"},
+		Doc: "required when embedding_provider is voyage, openai " +
+			"or gemini"},
 	{Name: "llm_temperature", ConditionalOn: "llm_enabled",
 		Doc: "0.0-2.0"},
 	{Name: "llm_max_tokens", ConditionalOn: "llm_enabled",
@@ -136,7 +151,7 @@ var mcpKeys = []KeyMeta{
 		Doc: "enables knowledgebase search; default false"},
 	{Name: "kb_embedding_provider", Required: true,
 		ConditionalOn: "kb_enabled",
-		Enum:          []string{"voyage", "openai"},
+		Enum:          []string{"voyage", "openai", "gemini"},
 		Doc:           "required when kb_enabled is true; ollama unsupported"},
 	{Name: "kb_embedding_model", Required: true, ConditionalOn: "kb_enabled",
 		Doc: "required when kb_enabled is true"},
@@ -144,4 +159,10 @@ var mcpKeys = []KeyMeta{
 		Doc: "required when kb_enabled is true"},
 	{Name: "kb_database_host_path", ConditionalOn: "kb_enabled",
 		Doc: "absolute, clean path; only when kb_enabled is true"},
+	{Name: "audit_trace_enabled",
+		Doc: "writes a per-request audit trail; default false"},
+	{Name: "audit_trace_metadata_only",
+		ConditionalOn: "audit_trace_enabled",
+		Doc: "omit query text and rows from the trail; default " +
+			"true; only when audit_trace_enabled is true"},
 }

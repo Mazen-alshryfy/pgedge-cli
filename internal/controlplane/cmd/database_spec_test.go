@@ -265,3 +265,39 @@ func TestSpecDecodeErrorRewording(t *testing.T) {
 		})
 	}
 }
+
+// TestTemplateLocaleStubDecodes uncomments the template's locale stub
+// and decodes it the way create does, so a key the stub names that
+// DatabaseSpec does not carry fails here rather than as a usage error
+// for whoever copies it.
+func TestTemplateLocaleStubDecodes(t *testing.T) {
+	var lines []string
+	in := false
+	for _, ln := range strings.Split(buildSpec(specValues{}), "\n") {
+		switch {
+		case strings.HasPrefix(ln, "# locale:"):
+			in = true
+			lines = append(lines, "locale:")
+		case in && strings.HasPrefix(ln, "#   ") &&
+			strings.Contains(ln, ": "):
+			lines = append(lines, "  "+strings.TrimPrefix(ln, "#   "))
+		case in && !strings.HasPrefix(ln, "#   "):
+			in = false
+		}
+	}
+	if len(lines) < 2 {
+		t.Fatalf("template has no locale stub to decode")
+	}
+	raw := "database_name: db\nnodes: []\n" + strings.Join(lines, "\n")
+	var spec api.DatabaseSpec2
+	if err := loadSpecBytes([]byte(raw), &spec); err != nil {
+		t.Fatalf("locale stub does not decode: %v\n%s", err, raw)
+	}
+	l := spec.Locale
+	if l == nil || l.Provider == nil || l.IcuLocale == nil ||
+		l.Locale == nil || l.LcCollate == nil || l.LcCtype == nil ||
+		l.Encoding == nil {
+		t.Errorf("locale stub left a DatabaseLocale field unset: %+v\n%s",
+			l, raw)
+	}
+}

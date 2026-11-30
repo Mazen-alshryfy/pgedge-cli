@@ -11,8 +11,9 @@ import (
 
 // SupportFloor is the minimum supported Control Plane version (decided
 // 2026-08-05; dev-snapshot version mislabeling is why a floor exists).
-// It must match openapi/SOURCE's CP_TAG pin, the revision the spec is
-// vendored from; TestControlplaneSupportFloorMatchesSource enforces it.
+// It must match openapi/SOURCE's CP_FLOOR line, which can sit below
+// the CP_TAG the spec is vendored from;
+// TestControlplaneSupportFloorMatchesSource enforces it.
 const SupportFloor = "0.10.0"
 
 // parseSemverish parses the leading major.minor[.patch] of s, so a

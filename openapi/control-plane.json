@@ -3,7 +3,7 @@
   "info": {
     "title": "pgEdge Control Plane v1 API",
     "description": "A distributed application that provides a declarative API to deploy and manage Postgres databases.",
-    "version": "v0.10.0"
+    "version": "v1.0.0"
   },
   "servers": [
     {
@@ -285,7 +285,7 @@
             }
           },
           "409": {
-            "description": "cluster_already_initialized: Conflict response.",
+            "description": "host_already_in_cluster: Conflict response.",
             "content": {
               "application/json": {
                 "schema": {
@@ -386,7 +386,7 @@
             }
           },
           "409": {
-            "description": "cluster_already_initialized: Conflict response.",
+            "description": "host_already_in_cluster: Conflict response.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2238,18 +2238,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "scheduled_at": {
-                    "type": "string",
-                    "description": "The time at which the restart is scheduled.",
-                    "example": "2025-06-18T16:52:05Z",
-                    "format": "date-time"
-                  }
-                },
-                "example": {
-                  "scheduled_at": "2025-06-18T16:52:05Z"
-                }
+                "$ref": "#/components/schemas/RestartInstanceRequestBody"
               },
               "example": {
                 "scheduled_at": "2025-06-18T16:52:05Z"
@@ -2701,7 +2690,7 @@
               "type": "string",
               "description": "Name of the node to back up.",
               "example": "n1",
-              "pattern": "n[0-9]+"
+              "pattern": "^n[0-9]+$"
             },
             "example": "n1"
           }
@@ -2863,7 +2852,7 @@
               "type": "string",
               "description": "Name of the node to initiate the failover from.",
               "example": "n1",
-              "pattern": "n[0-9]+"
+              "pattern": "^n[0-9]+$"
             },
             "example": "n1"
           }
@@ -3007,7 +2996,7 @@
               "type": "string",
               "description": "Name of the node to operate on.",
               "example": "n1",
-              "pattern": "n[0-9]+"
+              "pattern": "^n[0-9]+$"
             },
             "example": "n1"
           }
@@ -4210,7 +4199,7 @@
           "Database"
         ],
         "summary": "Apply database upgrade",
-        "description": "Applies a minor-version upgrade to a database. The target image must be a stable manifest entry in the same Postgres major / Spock major bucket as the current version and strictly newer. Container pull and restart happen asynchronously; this endpoint returns once redeployment is triggered.",
+        "description": "Applies a minor-version upgrade to a database. The target image must be a manifest entry whose stability allows it as an upgrade target (stable, rc, or deprecated) in the same Postgres major / Spock major bucket as the current version and strictly newer. Container pull and restart happen asynchronously; this endpoint returns once redeployment is triggered.",
         "operationId": "apply-upgrade",
         "parameters": [
           {
@@ -4767,7 +4756,8 @@
                   "data_dir": "/data",
                   "default_pgedge_version": {
                     "postgres_version": "17.6",
-                    "spock_version": "5"
+                    "spock_version": "5",
+                    "stability": "stable"
                   },
                   "etcd_mode": "server",
                   "id": "76f9b8c0-4958-11f0-a489-3bb29577c696",
@@ -4795,11 +4785,13 @@
                   "supported_pgedge_versions": [
                     {
                       "postgres_version": "17.6",
-                      "spock_version": "5"
+                      "spock_version": "5",
+                      "stability": "stable"
                     },
                     {
                       "postgres_version": "17.6",
-                      "spock_version": "5"
+                      "spock_version": "5",
+                      "stability": "stable"
                     }
                   ]
                 }
@@ -5725,7 +5717,7 @@
         "properties": {
           "image": {
             "type": "string",
-            "description": "Full container image reference of the upgrade target. Must match the image field of a stable manifest entry in the same Postgres major / Spock major bucket as the current version and be strictly newer.",
+            "description": "Full container image reference of the upgrade target. Must match the image field of a manifest entry whose stability allows it as an upgrade target (stable, rc, or deprecated) in the same Postgres major / Spock major bucket as the current version and be strictly newer.",
             "example": "ghcr.io/pgedge/pgedge-postgres:17.10-spock5.0.8-standard-1",
             "minLength": 1
           }
@@ -9950,6 +9942,64 @@
           "target_session_attrs": "primary"
         }
       },
+      "DatabaseLocale": {
+        "type": "object",
+        "properties": {
+          "encoding": {
+            "type": "string",
+            "description": "The character set encoding for the database.",
+            "example": "UTF8",
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "maxLength": 32
+          },
+          "icu_locale": {
+            "type": "string",
+            "description": "The ICU locale for the database, e.g. 'de-DE'. Required when provider is 'icu', and only valid with that provider.",
+            "example": "de-DE",
+            "pattern": "^[A-Za-z0-9_.@=-]+$",
+            "maxLength": 64
+          },
+          "lc_collate": {
+            "type": "string",
+            "description": "The collation order (LC_COLLATE) for the database. Overrides 'locale'.",
+            "example": "C",
+            "pattern": "^[A-Za-z0-9_.@=-]+$",
+            "maxLength": 64
+          },
+          "lc_ctype": {
+            "type": "string",
+            "description": "The character classification (LC_CTYPE) for the database. Overrides 'locale'.",
+            "example": "C.UTF-8",
+            "pattern": "^[A-Za-z0-9_.@=-]+$",
+            "maxLength": 64
+          },
+          "locale": {
+            "type": "string",
+            "description": "The default locale for the database. Sets the default for lc_collate and lc_ctype, and is used as the locale for the 'builtin' provider.",
+            "example": "C.UTF-8",
+            "pattern": "^[A-Za-z0-9_.@=-]+$",
+            "maxLength": 64
+          },
+          "provider": {
+            "type": "string",
+            "description": "The locale provider to use for the database. The 'builtin' provider requires Postgres 17 or later.",
+            "example": "icu",
+            "enum": [
+              "libc",
+              "icu",
+              "builtin"
+            ]
+          }
+        },
+        "example": {
+          "encoding": "UTF8",
+          "icu_locale": "de-DE",
+          "lc_collate": "C",
+          "lc_ctype": "C.UTF-8",
+          "locale": "C.UTF-8",
+          "provider": "icu"
+        }
+      },
       "DatabaseNodeSpec": {
         "type": "object",
         "properties": {
@@ -9989,7 +10039,7 @@
             "type": "string",
             "description": "The name of the database node.",
             "example": "n1",
-            "pattern": "n[0-9]+"
+            "pattern": "^n[0-9]+$"
           },
           "orchestrator_opts": {
             "$ref": "#/components/schemas/OrchestratorOpts"
@@ -10271,7 +10321,7 @@
             "type": "string",
             "description": "The name of the database node.",
             "example": "n1",
-            "pattern": "n[0-9]+"
+            "pattern": "^n[0-9]+$"
           },
           "orchestrator_opts": {
             "$ref": "#/components/schemas/OrchestratorOpts"
@@ -10575,7 +10625,7 @@
             "type": "string",
             "description": "The name of the database node.",
             "example": "n1",
-            "pattern": "n[0-9]+"
+            "pattern": "^n[0-9]+$"
           },
           "orchestrator_opts": {
             "$ref": "#/components/schemas/OrchestratorOpts"
@@ -10859,7 +10909,7 @@
             "type": "string",
             "description": "The name of the database node.",
             "example": "n1",
-            "pattern": "n[0-9]+"
+            "pattern": "^n[0-9]+$"
           },
           "orchestrator_opts": {
             "$ref": "#/components/schemas/OrchestratorOpts"
@@ -11141,7 +11191,7 @@
             "type": "string",
             "description": "The name of the database node.",
             "example": "n1",
-            "pattern": "n[0-9]+"
+            "pattern": "^n[0-9]+$"
           },
           "orchestrator_opts": {
             "$ref": "#/components/schemas/OrchestratorOpts"
@@ -11445,7 +11495,7 @@
             "type": "string",
             "description": "The name of the database node.",
             "example": "n1",
-            "pattern": "n[0-9]+"
+            "pattern": "^n[0-9]+$"
           },
           "orchestrator_opts": {
             "$ref": "#/components/schemas/OrchestratorOpts"
@@ -11726,7 +11776,7 @@
             "type": "string",
             "description": "The name of the database node.",
             "example": "n1",
-            "pattern": "n[0-9]+"
+            "pattern": "^n[0-9]+$"
           },
           "orchestrator_opts": {
             "$ref": "#/components/schemas/OrchestratorOpts"
@@ -12008,7 +12058,7 @@
             "type": "string",
             "description": "The name of the database node.",
             "example": "n1",
-            "pattern": "n[0-9]+"
+            "pattern": "^n[0-9]+$"
           },
           "orchestrator_opts": {
             "$ref": "#/components/schemas/OrchestratorOpts"
@@ -12342,6 +12392,9 @@
               }
             ],
             "maxItems": 16
+          },
+          "locale": {
+            "$ref": "#/components/schemas/DatabaseLocale"
           },
           "memory": {
             "type": "string",
@@ -13021,7 +13074,7 @@
           },
           "spock_version": {
             "type": "string",
-            "description": "The major version of the Spock extension.",
+            "description": "The major version of the Spock extension. Defaults to the Spock version of the hosts' default version. Absent when the database does not use Spock, which is only supported for single-node databases.",
             "example": "5",
             "pattern": "^\\d{1}$"
           }
@@ -13137,6 +13190,14 @@
               "username": "admin"
             }
           ],
+          "locale": {
+            "encoding": "UTF8",
+            "icu_locale": "de-DE",
+            "lc_collate": "C",
+            "lc_ctype": "C.UTF-8",
+            "locale": "C.UTF-8",
+            "provider": "icu"
+          },
           "memory": "500M",
           "nodes": [
             {
@@ -13991,6 +14052,9 @@
             ],
             "maxItems": 16
           },
+          "locale": {
+            "$ref": "#/components/schemas/DatabaseLocale"
+          },
           "memory": {
             "type": "string",
             "description": "The amount of memory in SI or IEC notation to allocate for the database and to use for tuning Postgres. Defaults to the total available memory on the host. Whether this limit is enforced depends on the orchestrator.",
@@ -14517,7 +14581,7 @@
           },
           "spock_version": {
             "type": "string",
-            "description": "The major version of the Spock extension.",
+            "description": "The major version of the Spock extension. Defaults to the Spock version of the hosts' default version. Absent when the database does not use Spock, which is only supported for single-node databases.",
             "example": "5",
             "pattern": "^\\d{1}$"
           }
@@ -14656,6 +14720,14 @@
               "username": "admin"
             }
           ],
+          "locale": {
+            "encoding": "UTF8",
+            "icu_locale": "de-DE",
+            "lc_collate": "C",
+            "lc_ctype": "C.UTF-8",
+            "locale": "C.UTF-8",
+            "provider": "icu"
+          },
           "memory": "500M",
           "nodes": [
             {
@@ -15598,6 +15670,9 @@
             ],
             "maxItems": 16
           },
+          "locale": {
+            "$ref": "#/components/schemas/DatabaseLocale"
+          },
           "memory": {
             "type": "string",
             "description": "The amount of memory in SI or IEC notation to allocate for the database and to use for tuning Postgres. Defaults to the total available memory on the host. Whether this limit is enforced depends on the orchestrator.",
@@ -16359,7 +16434,7 @@
           },
           "spock_version": {
             "type": "string",
-            "description": "The major version of the Spock extension.",
+            "description": "The major version of the Spock extension. Defaults to the Spock version of the hosts' default version. Absent when the database does not use Spock, which is only supported for single-node databases.",
             "example": "5",
             "pattern": "^\\d{1}$"
           }
@@ -16475,6 +16550,14 @@
               "username": "admin"
             }
           ],
+          "locale": {
+            "encoding": "UTF8",
+            "icu_locale": "de-DE",
+            "lc_collate": "C",
+            "lc_ctype": "C.UTF-8",
+            "locale": "C.UTF-8",
+            "provider": "icu"
+          },
           "memory": "500M",
           "nodes": [
             {
@@ -17335,6 +17418,9 @@
             ],
             "maxItems": 16
           },
+          "locale": {
+            "$ref": "#/components/schemas/DatabaseLocale"
+          },
           "memory": {
             "type": "string",
             "description": "The amount of memory in SI or IEC notation to allocate for the database and to use for tuning Postgres. Defaults to the total available memory on the host. Whether this limit is enforced depends on the orchestrator.",
@@ -18191,7 +18277,7 @@
           },
           "spock_version": {
             "type": "string",
-            "description": "The major version of the Spock extension.",
+            "description": "The major version of the Spock extension. Defaults to the Spock version of the hosts' default version. Absent when the database does not use Spock, which is only supported for single-node databases.",
             "example": "5",
             "pattern": "^\\d{1}$"
           }
@@ -18307,6 +18393,14 @@
               "username": "admin"
             }
           ],
+          "locale": {
+            "encoding": "UTF8",
+            "icu_locale": "de-DE",
+            "lc_collate": "C",
+            "lc_ctype": "C.UTF-8",
+            "locale": "C.UTF-8",
+            "provider": "icu"
+          },
           "memory": "500M",
           "nodes": [
             {
@@ -19342,6 +19436,9 @@
             ],
             "maxItems": 16
           },
+          "locale": {
+            "$ref": "#/components/schemas/DatabaseLocale"
+          },
           "memory": {
             "type": "string",
             "description": "The amount of memory in SI or IEC notation to allocate for the database and to use for tuning Postgres. Defaults to the total available memory on the host. Whether this limit is enforced depends on the orchestrator.",
@@ -20067,7 +20164,7 @@
           },
           "spock_version": {
             "type": "string",
-            "description": "The major version of the Spock extension.",
+            "description": "The major version of the Spock extension. Defaults to the Spock version of the hosts' default version. Absent when the database does not use Spock, which is only supported for single-node databases.",
             "example": "5",
             "pattern": "^\\d{1}$"
           }
@@ -20206,6 +20303,14 @@
               "username": "admin"
             }
           ],
+          "locale": {
+            "encoding": "UTF8",
+            "icu_locale": "de-DE",
+            "lc_collate": "C",
+            "lc_ctype": "C.UTF-8",
+            "locale": "C.UTF-8",
+            "provider": "icu"
+          },
           "memory": "500M",
           "nodes": [
             {
@@ -21110,6 +21215,9 @@
             ],
             "maxItems": 16
           },
+          "locale": {
+            "$ref": "#/components/schemas/DatabaseLocale"
+          },
           "memory": {
             "type": "string",
             "description": "The amount of memory in SI or IEC notation to allocate for the database and to use for tuning Postgres. Defaults to the total available memory on the host. Whether this limit is enforced depends on the orchestrator.",
@@ -21871,7 +21979,7 @@
           },
           "spock_version": {
             "type": "string",
-            "description": "The major version of the Spock extension.",
+            "description": "The major version of the Spock extension. Defaults to the Spock version of the hosts' default version. Absent when the database does not use Spock, which is only supported for single-node databases.",
             "example": "5",
             "pattern": "^\\d{1}$"
           }
@@ -21987,6 +22095,14 @@
               "username": "admin"
             }
           ],
+          "locale": {
+            "encoding": "UTF8",
+            "icu_locale": "de-DE",
+            "lc_collate": "C",
+            "lc_ctype": "C.UTF-8",
+            "locale": "C.UTF-8",
+            "provider": "icu"
+          },
           "memory": "500M",
           "nodes": [
             {
@@ -22862,6 +22978,9 @@
             ],
             "maxItems": 16
           },
+          "locale": {
+            "$ref": "#/components/schemas/DatabaseLocale"
+          },
           "memory": {
             "type": "string",
             "description": "The amount of memory in SI or IEC notation to allocate for the database and to use for tuning Postgres. Defaults to the total available memory on the host. Whether this limit is enforced depends on the orchestrator.",
@@ -23718,7 +23837,7 @@
           },
           "spock_version": {
             "type": "string",
-            "description": "The major version of the Spock extension.",
+            "description": "The major version of the Spock extension. Defaults to the Spock version of the hosts' default version. Absent when the database does not use Spock, which is only supported for single-node databases.",
             "example": "5",
             "pattern": "^\\d{1}$"
           }
@@ -23834,6 +23953,14 @@
               "username": "admin"
             }
           ],
+          "locale": {
+            "encoding": "UTF8",
+            "icu_locale": "de-DE",
+            "lc_collate": "C",
+            "lc_ctype": "C.UTF-8",
+            "locale": "C.UTF-8",
+            "provider": "icu"
+          },
           "memory": "500M",
           "nodes": [
             {
@@ -24869,6 +24996,9 @@
             ],
             "maxItems": 16
           },
+          "locale": {
+            "$ref": "#/components/schemas/DatabaseLocale"
+          },
           "memory": {
             "type": "string",
             "description": "The amount of memory in SI or IEC notation to allocate for the database and to use for tuning Postgres. Defaults to the total available memory on the host. Whether this limit is enforced depends on the orchestrator.",
@@ -25455,7 +25585,7 @@
           },
           "spock_version": {
             "type": "string",
-            "description": "The major version of the Spock extension.",
+            "description": "The major version of the Spock extension. Defaults to the Spock version of the hosts' default version. Absent when the database does not use Spock, which is only supported for single-node databases.",
             "example": "5",
             "pattern": "^\\d{1}$"
           }
@@ -25571,6 +25701,14 @@
               "username": "admin"
             }
           ],
+          "locale": {
+            "encoding": "UTF8",
+            "icu_locale": "de-DE",
+            "lc_collate": "C",
+            "lc_ctype": "C.UTF-8",
+            "locale": "C.UTF-8",
+            "provider": "icu"
+          },
           "memory": "500M",
           "nodes": [
             {
@@ -26888,7 +27026,7 @@
             "type": "string",
             "description": "Name of the node to initiate the failover from.",
             "example": "n1",
-            "pattern": "n[0-9]+"
+            "pattern": "^n[0-9]+$"
           },
           "skip_validation": {
             "type": "boolean",
@@ -27066,15 +27204,18 @@
             "example": [
               {
                 "postgres_version": "17.6",
-                "spock_version": "5"
+                "spock_version": "5",
+                "stability": "stable"
               },
               {
                 "postgres_version": "17.6",
-                "spock_version": "5"
+                "spock_version": "5",
+                "stability": "stable"
               },
               {
                 "postgres_version": "17.6",
-                "spock_version": "5"
+                "spock_version": "5",
+                "stability": "stable"
               }
             ]
           }
@@ -27093,7 +27234,8 @@
           "data_dir": "/data",
           "default_pgedge_version": {
             "postgres_version": "17.6",
-            "spock_version": "5"
+            "spock_version": "5",
+            "stability": "stable"
           },
           "etcd_mode": "server",
           "id": "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
@@ -27130,19 +27272,23 @@
           "supported_pgedge_versions": [
             {
               "postgres_version": "17.6",
-              "spock_version": "5"
+              "spock_version": "5",
+              "stability": "stable"
             },
             {
               "postgres_version": "17.6",
-              "spock_version": "5"
+              "spock_version": "5",
+              "stability": "stable"
             },
             {
               "postgres_version": "17.6",
-              "spock_version": "5"
+              "spock_version": "5",
+              "stability": "stable"
             },
             {
               "postgres_version": "17.6",
-              "spock_version": "5"
+              "spock_version": "5",
+              "stability": "stable"
             }
           ]
         },
@@ -27539,7 +27685,7 @@
             "type": "string",
             "description": "The Spock node name of the provider for this subscription.",
             "example": "n2",
-            "pattern": "n[0-9]+"
+            "pattern": "^n[0-9]+$"
           },
           "status": {
             "type": "string",
@@ -28338,7 +28484,8 @@
                 "data_dir": "/data",
                 "default_pgedge_version": {
                   "postgres_version": "17.6",
-                  "spock_version": "5"
+                  "spock_version": "5",
+                  "stability": "stable"
                 },
                 "etcd_mode": "server",
                 "id": "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
@@ -28375,15 +28522,18 @@
                 "supported_pgedge_versions": [
                   {
                     "postgres_version": "17.6",
-                    "spock_version": "5"
+                    "spock_version": "5",
+                    "stability": "stable"
                   },
                   {
                     "postgres_version": "17.6",
-                    "spock_version": "5"
+                    "spock_version": "5",
+                    "stability": "stable"
                   },
                   {
                     "postgres_version": "17.6",
-                    "spock_version": "5"
+                    "spock_version": "5",
+                    "stability": "stable"
                   }
                 ]
               },
@@ -28401,7 +28551,8 @@
                 "data_dir": "/data",
                 "default_pgedge_version": {
                   "postgres_version": "17.6",
-                  "spock_version": "5"
+                  "spock_version": "5",
+                  "stability": "stable"
                 },
                 "etcd_mode": "server",
                 "id": "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
@@ -28438,15 +28589,18 @@
                 "supported_pgedge_versions": [
                   {
                     "postgres_version": "17.6",
-                    "spock_version": "5"
+                    "spock_version": "5",
+                    "stability": "stable"
                   },
                   {
                     "postgres_version": "17.6",
-                    "spock_version": "5"
+                    "spock_version": "5",
+                    "stability": "stable"
                   },
                   {
                     "postgres_version": "17.6",
-                    "spock_version": "5"
+                    "spock_version": "5",
+                    "stability": "stable"
                   }
                 ]
               },
@@ -28464,7 +28618,8 @@
                 "data_dir": "/data",
                 "default_pgedge_version": {
                   "postgres_version": "17.6",
-                  "spock_version": "5"
+                  "spock_version": "5",
+                  "stability": "stable"
                 },
                 "etcd_mode": "server",
                 "id": "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
@@ -28501,15 +28656,18 @@
                 "supported_pgedge_versions": [
                   {
                     "postgres_version": "17.6",
-                    "spock_version": "5"
+                    "spock_version": "5",
+                    "stability": "stable"
                   },
                   {
                     "postgres_version": "17.6",
-                    "spock_version": "5"
+                    "spock_version": "5",
+                    "stability": "stable"
                   },
                   {
                     "postgres_version": "17.6",
-                    "spock_version": "5"
+                    "spock_version": "5",
+                    "stability": "stable"
                   }
                 ]
               }
@@ -28533,7 +28691,8 @@
               "data_dir": "/data",
               "default_pgedge_version": {
                 "postgres_version": "17.6",
-                "spock_version": "5"
+                "spock_version": "5",
+                "stability": "stable"
               },
               "etcd_mode": "server",
               "id": "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
@@ -28570,15 +28729,18 @@
               "supported_pgedge_versions": [
                 {
                   "postgres_version": "17.6",
-                  "spock_version": "5"
+                  "spock_version": "5",
+                  "stability": "stable"
                 },
                 {
                   "postgres_version": "17.6",
-                  "spock_version": "5"
+                  "spock_version": "5",
+                  "stability": "stable"
                 },
                 {
                   "postgres_version": "17.6",
-                  "spock_version": "5"
+                  "spock_version": "5",
+                  "stability": "stable"
                 }
               ]
             },
@@ -28596,7 +28758,8 @@
               "data_dir": "/data",
               "default_pgedge_version": {
                 "postgres_version": "17.6",
-                "spock_version": "5"
+                "spock_version": "5",
+                "stability": "stable"
               },
               "etcd_mode": "server",
               "id": "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
@@ -28633,15 +28796,18 @@
               "supported_pgedge_versions": [
                 {
                   "postgres_version": "17.6",
-                  "spock_version": "5"
+                  "spock_version": "5",
+                  "stability": "stable"
                 },
                 {
                   "postgres_version": "17.6",
-                  "spock_version": "5"
+                  "spock_version": "5",
+                  "stability": "stable"
                 },
                 {
                   "postgres_version": "17.6",
-                  "spock_version": "5"
+                  "spock_version": "5",
+                  "stability": "stable"
                 }
               ]
             }
@@ -28787,17 +28953,29 @@
           },
           "spock_version": {
             "type": "string",
-            "description": "The Spock major version.",
+            "description": "The Spock major version. Absent when Spock is not installed for this Postgres version.",
             "example": "5"
+          },
+          "stability": {
+            "type": "string",
+            "description": "Release stability of the manifest image backing this version. Only `stable` is selected automatically for a new database; `stable`, `rc`, and `deprecated` may be applied as an explicit image upgrade; `beta` and `dev` are opt-in for new databases only. `dev` is a mutable tag whose contents can change under a running deployment. May be absent for hosts that do not report it.",
+            "example": "stable",
+            "enum": [
+              "stable",
+              "rc",
+              "beta",
+              "dev",
+              "deprecated"
+            ]
           }
         },
         "example": {
           "postgres_version": "17.6",
-          "spock_version": "5"
+          "spock_version": "5",
+          "stability": "stable"
         },
         "required": [
-          "postgres_version",
-          "spock_version"
+          "postgres_version"
         ]
       },
       "PortMapping": {
@@ -28930,6 +29108,20 @@
           "update_database_tasks"
         ]
       },
+      "RestartInstanceRequestBody": {
+        "type": "object",
+        "properties": {
+          "scheduled_at": {
+            "type": "string",
+            "description": "The time at which the restart is scheduled.",
+            "example": "2025-06-18T16:52:05Z",
+            "format": "date-time"
+          }
+        },
+        "example": {
+          "scheduled_at": "2025-06-18T16:52:05Z"
+        }
+      },
       "RestartInstanceResponse": {
         "type": "object",
         "properties": {
@@ -28992,7 +29184,7 @@
             "type": "string",
             "description": "The name of the node to restore this database from.",
             "example": "n1",
-            "pattern": "n[0-9]+"
+            "pattern": "^n[0-9]+$"
           }
         },
         "example": {
@@ -31509,7 +31701,7 @@
             "type": "string",
             "description": "Name of the node to initiate the switchover from (informational).",
             "example": "n1",
-            "pattern": "n[0-9]+"
+            "pattern": "^n[0-9]+$"
           },
           "scheduled_at": {
             "type": "string",

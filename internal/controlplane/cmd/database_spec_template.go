@@ -43,13 +43,13 @@ type serviceValue struct {
 	version     string   // "" => latest
 	config      map[string]string
 	// secretKey is the credential key for the chosen llm_provider
-	// (anthropic_api_key, openai_api_key or ollama_url; "" => none). CP
-	// requires exactly that one once llm_enabled is true
-	// (mcp_service_config.go:157-178 @ v0.10.0).
+	// (anthropic_api_key, openai_api_key, gemini_api_key or ollama_url;
+	// "" => none). CP requires exactly that one once llm_enabled is true
+	// (mcp_service_config.go:174-203 @ v1.0.0-rc.1).
 	secretKey string
 	// initToken emits init_token: CHANGE-ME. It is independent of
 	// llm_enabled: CP's bootstrap-only field, accepted on create and
-	// rejected on update (mcp_service_config.go:109-116 @ v0.10.0).
+	// rejected on update (mcp_service_config.go:125-133 @ v1.0.0-rc.1).
 	initToken bool
 }
 
@@ -167,6 +167,7 @@ func buildSpec(v specValues) string {
 	var b strings.Builder
 	writeHeader(&b, v)
 	writeIdentity(&b, v)
+	writeLocale(&b)
 	writeDatabaseUsers(&b, v)
 	writeNodes(&b, v)
 	writeBackupConfig(&b, v)
@@ -245,6 +246,21 @@ func writeIdentity(b *strings.Builder, v specValues) {
 		b.WriteString(
 			"#   distinct values (ports are unique per host).\n")
 	}
+}
+
+// writeLocale emits the locale stub. Control Plane 0.10.0 has no
+// locale field, so it stays commented.
+func writeLocale(b *strings.Builder) {
+	b.WriteString(`# locale: set at create and fixed afterwards; not allowed with
+#   restore_config. Needs Control Plane 1.0 or later. See
+#   DatabaseSpec.locale.
+#   provider: icu        # libc|icu|builtin; builtin needs Postgres 17+
+#   icu_locale: de-DE    # required with icu, and only valid with it
+#   locale: C.UTF-8      # default for lc_collate/lc_ctype; builtin needs it
+#   lc_collate: C        # overrides locale
+#   lc_ctype: C.UTF-8    # overrides locale
+#   encoding: UTF8
+`)
 }
 
 // writeDatabaseUsers emits a single admin user block.
@@ -712,13 +728,15 @@ func renderServiceConfigValue(v string) string {
 // stay within 73 columns so the 6-column prefix keeps output inside 79.
 var serviceConfigGuidance = map[string]string{
 	"mcp": `# config: {} is valid for mcp -- every key below is optional.
+# gemini and audit_trace_* need Control Plane 1.0 or later.
 config:
   llm_enabled: true             # gates the whole LLM block below
   # --- only when llm_enabled: true ---
-  llm_provider: anthropic       # REQUIRED: anthropic|openai|ollama
+  llm_provider: anthropic       # REQUIRED; or openai|gemini|ollama
   llm_model: claude-sonnet-4-5  # REQUIRED
   anthropic_api_key: CHANGE-ME  # required for provider anthropic
   # openai -> openai_api_key (required for provider openai)
+  # gemini -> gemini_api_key (required for provider gemini)
   # ollama -> ollama_url      (required for provider ollama)
   llm_temperature: 0.2          # 0.0-2.0
   llm_max_tokens: 4096          # > 0
@@ -726,32 +744,35 @@ config:
   init_token: CHANGE-ME         # create-time only; update rejects it
   allow_writes: false           # allow write queries; default false
   pool_max_conns: 10            # > 0
-  embedding_provider: voyage    # voyage|openai|ollama
+  embedding_provider: voyage    # voyage|openai|gemini|ollama
   embedding_model: voyage-3     # required with embedding_provider
   embedding_api_key: CHANGE-ME  # unless embedding_provider is ollama
   # --- only when kb_enabled: true ---
   kb_enabled: true              # gates the kb_* block below
-  kb_embedding_provider: voyage # REQUIRED: voyage|openai (no ollama)
+  kb_embedding_provider: voyage # REQUIRED: voyage|openai|gemini
   kb_embedding_model: voyage-3  # REQUIRED
   kb_embedding_api_key: CHANGE-ME
   kb_database_host_path: /var/lib/pgedge/kb   # absolute, clean path
   # --- end kb_enabled block ---
   disable_query_database: false # 1 of 7 disable_* toggles; default false
+  audit_trace_enabled: true     # per-request audit trail; default false
+  audit_trace_metadata_only: true # no query text or rows; default true
 `,
 	"rag": `# config: {} is a guaranteed 400 for rag -- pipelines is REQUIRED.
+# gemini, rerank and allow_include_sources need Control Plane 1.0+.
 config:
   pipelines:                    # REQUIRED, >= 1
-    - name: docs                # ^[a-z0-9_][a-z0-9_-]*$, unique
+    - name: docs                # ^[a-z0-9_][a-z0-9_-]*$, <= 63, unique
       tables:                   # REQUIRED, >= 1
         - table: documents
           text_column: body
           vector_column: embedding
       embedding_llm:            # REQUIRED
-        provider: voyage        # anthropic|openai|voyage|ollama
+        provider: voyage        # openai|voyage|gemini|ollama
         model: voyage-3
         api_key: CHANGE-ME      # required unless provider is ollama
       rag_llm:                  # REQUIRED
-        provider: anthropic     # anthropic|openai|ollama (no voyage)
+        provider: anthropic     # anthropic|openai|gemini|ollama
         model: claude-sonnet-4-5
         api_key: CHANGE-ME      # required unless provider is ollama
       token_budget: 8000        # optional, > 0
@@ -759,6 +780,13 @@ config:
       search:
         hybrid_enabled: true
         vector_weight: 0.7      # 0.0-1.0
+      rerank:                   # optional reranking stage
+        provider: voyage        # voyage only
+        model: rerank-2
+        # api_key: reuses embedding_llm's voyage key; set one only
+        #   when embedding_llm is not voyage
+        top_k: 5               # >= 0; 0 reorders and keeps every hit
+      allow_include_sources: false  # let clients fetch source text
   defaults:
     token_budget: 8000
     top_n: 10

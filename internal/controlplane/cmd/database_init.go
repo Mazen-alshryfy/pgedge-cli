@@ -411,14 +411,14 @@ func interviewServices(
 // (internal/controlplane/svccfg mirrors the full set):
 //
 //   - Opting into LLM settings sets llm_enabled: true, asks the provider
-//     from CP's three, and requires a model: CP rejects
+//     from CP's four, and requires a model: CP rejects
 //     llm_provider/llm_model unless llm_enabled is true and requires
-//     both once it is (mcp_service_config.go:200-205,:157-178 @
-//     v0.10.0).
+//     both once it is (mcp_service_config.go:223-230,:174-203 @
+//     v1.0.0-rc.1).
 //   - The provider key or URL, a secret, is never asked; secretKey
 //     names the one CP requires for the chosen provider.
 //   - init_token is asked regardless, since it is independent of
-//     llm_enabled (mcp_service_config.go:109-116).
+//     llm_enabled (mcp_service_config.go:125-133).
 func interviewMCPConfig(
 	r *bufio.Reader, errOut io.Writer, s *serviceValue,
 ) error {
@@ -429,8 +429,10 @@ func interviewMCPConfig(
 	}
 	if want {
 		s.config = map[string]string{"llm_enabled": "true"}
-		provider, perr := promptEnum(r, errOut, "LLM provider",
-			[]string{"anthropic", "openai", "ollama"}, "anthropic")
+		provider, perr := promptEnum(r, errOut,
+			"LLM provider (gemini needs Control Plane 1.0)",
+			[]string{"anthropic", "openai", "gemini", "ollama"},
+			"anthropic")
 		if perr != nil {
 			return perr
 		}
@@ -445,6 +447,8 @@ func interviewMCPConfig(
 			s.secretKey = "anthropic_api_key"
 		case "openai":
 			s.secretKey = "openai_api_key"
+		case "gemini":
+			s.secretKey = "gemini_api_key"
 		case "ollama":
 			s.secretKey = "ollama_url"
 		}

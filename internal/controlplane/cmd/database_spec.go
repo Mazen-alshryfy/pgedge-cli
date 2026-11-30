@@ -501,6 +501,10 @@ Example:
 		}
 		// clientFromCmd above already surfaced any resolution error.
 		conn, _ := resolveConnection(rt, cmd)
+		if err := refuseLocaleOnOldServer(client, conn,
+			spec.Locale); err != nil {
+			return err
+		}
 		warnSystemdPortsMissing(rt, client, conn,
 			createSpecNodePorts(&spec))
 		id := args[0]

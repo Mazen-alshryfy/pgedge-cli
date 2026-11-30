@@ -1,8 +1,8 @@
 package svccfg
 
 // RAGPipelineLLMConfig mirrors control-plane
-// server/internal/database/rag_service_config.go:25-30
-// (RAGPipelineLLMConfig) at v0.10.0: the shape of both a pipeline's
+// server/internal/database/rag_service_config.go:31-36
+// (RAGPipelineLLMConfig) at v1.0.0-rc.1: the shape of both a pipeline's
 // embedding_llm and its rag_llm, whose provider enums differ (see the
 // "provider" entry in ragKeys).
 type RAGPipelineLLMConfig struct {
@@ -13,8 +13,8 @@ type RAGPipelineLLMConfig struct {
 }
 
 // RAGPipelineTable mirrors control-plane
-// server/internal/database/rag_service_config.go:33-38
-// (RAGPipelineTable) at v0.10.0.
+// server/internal/database/rag_service_config.go:39-44
+// (RAGPipelineTable) at v1.0.0-rc.1.
 type RAGPipelineTable struct {
 	Table        string  `json:"table"`
 	TextColumn   string  `json:"text_column"`
@@ -23,16 +23,28 @@ type RAGPipelineTable struct {
 }
 
 // RAGPipelineSearch mirrors control-plane
-// server/internal/database/rag_service_config.go:41-44
-// (RAGPipelineSearch) at v0.10.0.
+// server/internal/database/rag_service_config.go:47-50
+// (RAGPipelineSearch) at v1.0.0-rc.1.
 type RAGPipelineSearch struct {
 	HybridEnabled *bool    `json:"hybrid_enabled,omitempty"`
 	VectorWeight  *float64 `json:"vector_weight,omitempty"`
 }
 
+// RAGRerankConfig mirrors control-plane
+// server/internal/database/rag_service_config.go:58-63
+// (RAGRerankConfig) at v1.0.0-rc.1: an optional reranking stage, new
+// since v0.10.0.
+type RAGRerankConfig struct {
+	Provider string  `json:"provider"`
+	Model    string  `json:"model"`
+	APIKey   *string `json:"api_key,omitempty"`
+	TopK     *int    `json:"top_k,omitempty"`
+}
+
 // RAGPipeline mirrors control-plane
-// server/internal/database/rag_service_config.go:47-57
-// (RAGPipeline) at v0.10.0.
+// server/internal/database/rag_service_config.go:66-82
+// (RAGPipeline) at v1.0.0-rc.1. rerank and allow_include_sources are
+// new since v0.10.0, whose closed decoder rejects them.
 type RAGPipeline struct {
 	Name         string               `json:"name"`
 	Description  *string              `json:"description,omitempty"`
@@ -43,24 +55,27 @@ type RAGPipeline struct {
 	TopN         *int                 `json:"top_n,omitempty"`
 	SystemPrompt *string              `json:"system_prompt,omitempty"`
 	Search       *RAGPipelineSearch   `json:"search,omitempty"`
+	Rerank       *RAGRerankConfig     `json:"rerank,omitempty"`
+
+	AllowIncludeSources *bool `json:"allow_include_sources,omitempty"`
 }
 
 // RAGDefaults mirrors control-plane
-// server/internal/database/rag_service_config.go:60-63
-// (RAGDefaults) at v0.10.0.
+// server/internal/database/rag_service_config.go:85-88
+// (RAGDefaults) at v1.0.0-rc.1.
 type RAGDefaults struct {
 	TokenBudget *int `json:"token_budget,omitempty"`
 	TopN        *int `json:"top_n,omitempty"`
 }
 
 // RAGConfig mirrors control-plane
-// server/internal/database/rag_service_config.go:67-70
-// (RAGServiceConfig) at v0.10.0 (openapi/SOURCE CP_TAG). CP decodes
+// server/internal/database/rag_service_config.go:92-95
+// (RAGServiceConfig) at v1.0.0-rc.1 (openapi/SOURCE CP_TAG). CP decodes
 // it with json.Decoder.DisallowUnknownFields at every nesting level
-// (rag_service_config.go:106-110), so every struct in this tree is
+// (rag_service_config.go:140-145), so every struct in this tree is
 // closed: `pipelines` and `defaults` are the only top-level keys
-// (ragKnownTopLevelKeys, :75-78). pipelines is required and non-empty
-// (:113-115), so config: {} is a guaranteed 400 for rag.
+// (ragKnownTopLevelKeys, :103-106). pipelines is required and non-empty
+// (:148-150), so config: {} is a guaranteed 400 for rag.
 type RAGConfig struct {
 	Pipelines []RAGPipeline `json:"pipelines"`
 	Defaults  *RAGDefaults  `json:"defaults,omitempty"`
@@ -75,7 +90,7 @@ var ragKeys = []KeyMeta{
 		Doc: ">= 1 pipeline; config: {} is rejected"},
 	{Name: "name", Required: true,
 		Doc: "pipelines[].name, matches ^[a-z0-9_][a-z0-9_-]*$, " +
-			"unique across pipelines"},
+			"<= 63 characters, unique across pipelines"},
 	{Name: "description", Doc: "pipelines[].description"},
 	{Name: "tables", Required: true,
 		Doc: "pipelines[].tables, >= 1"},
@@ -89,14 +104,16 @@ var ragKeys = []KeyMeta{
 		Doc: "pipelines[].embedding_llm"},
 	{Name: "rag_llm", Required: true, Doc: "pipelines[].rag_llm"},
 	{Name: "provider", Required: true,
-		Enum: []string{"anthropic", "openai", "voyage", "ollama"},
-		Doc: "embedding_llm/rag_llm provider; rag_llm's enum has no " +
-			"voyage"},
+		Enum: []string{"anthropic", "openai", "voyage", "gemini",
+			"ollama"},
+		Doc: "embedding_llm: openai|voyage|gemini|ollama; rag_llm: " +
+			"anthropic|openai|gemini|ollama; rerank: voyage"},
 	{Name: "model", Required: true,
-		Doc: "embedding_llm/rag_llm model"},
+		Doc: "embedding_llm/rag_llm/rerank model"},
 	{Name: "api_key", Secret: true,
-		Doc: "embedding_llm/rag_llm api_key; required unless " +
-			"provider is ollama"},
+		Doc: "embedding_llm/rag_llm api_key, required unless " +
+			"provider is ollama; rerank api_key, required unless " +
+			"embedding_llm supplies the same provider's key"},
 	{Name: "base_url", Doc: "embedding_llm/rag_llm base_url"},
 	{Name: "token_budget",
 		Doc: "pipelines[].token_budget or defaults.token_budget, > 0"},
@@ -107,6 +124,11 @@ var ragKeys = []KeyMeta{
 	{Name: "hybrid_enabled", Doc: "pipelines[].search.hybrid_enabled"},
 	{Name: "vector_weight",
 		Doc: "pipelines[].search.vector_weight, 0.0-1.0"},
+	{Name: "rerank",
+		Doc: "pipelines[].rerank, optional reranking stage"},
+	{Name: "top_k", Doc: "pipelines[].rerank.top_k, >= 0"},
+	{Name: "allow_include_sources",
+		Doc: "pipelines[].allow_include_sources; default false"},
 	{Name: "defaults",
 		Doc: "top-level defaults applied to every pipeline"},
 }

@@ -83,9 +83,14 @@ so a `jq` path and a `yq` path address the same field.
 and edit. `database_name`, `nodes` and `database_users` come out live.
 `database_users` carries an admin user whose password is a `CHANGE-ME`
 placeholder. Every other section is an annotated stub, commented out
-but complete: `backup_config`, `restore_config`, `services`,
+but complete: `locale`, `backup_config`, `restore_config`, `services`,
 `postgresql_conf`, `pg_hba_conf` and the per-node overrides on the
 `nodes` block. The file doubles as inline reference.
+
+The Control Plane applies `locale` once, when it creates the database,
+and refuses it alongside `restore_config`. It needs Control Plane 1.0
+or later, so `database create` refuses a spec with `locale` when the
+server reports an older version, which would ignore it.
 
 Generate a three-node template and redirect it:
 
@@ -159,20 +164,21 @@ credential belongs:
 Configuring LLM settings for an mcp service sets `llm_enabled: true`.
 The Control Plane rejects the provider, model and credential keys
 unless it is set. The interview asks for the provider as an enum of
-`anthropic`, `openai` and `ollama`. The credential key follows from
-that answer, as `anthropic_api_key`, `openai_api_key` or `ollama_url`.
+`anthropic`, `openai`, `gemini` and `ollama`. The credential key
+follows from that answer, as `anthropic_api_key`, `openai_api_key`,
+`gemini_api_key` or `ollama_url`.
 
 ## Setting Service Config Keys
 
 A spec's `services` block carries one entry per service, and each
 service type has its own `config` shape. The CLI mirrors the Control
-Plane's key sets at the 0.10.0 support floor. `database init`'s example
-for each type therefore names only keys the Control Plane knows. The
-following table describes the three shapes:
+Plane's key sets as of 1.0.0-rc.1. `database init`'s example for each
+type therefore names only keys the Control Plane knows. The following
+table describes the three shapes:
 
 | Service | Shape | Is `config: {}` valid? |
 |---|---|---|
-| mcp | 27 flat keys, all optional on their own | Yes |
+| mcp | 30 flat keys, all optional on their own | Yes |
 | rag | `pipelines` and `defaults` over a closed nested tree | No, `pipelines` is required with at least one entry |
 | postgrest | 8 flat keys | No, `db_anon_role` is required |
 
@@ -186,6 +192,13 @@ Three rules sit behind that table:
   interview offers `init_token`, and you add `init_users` by hand.
 - rag's tree is closed at every level. A key nested three deep inside a
   pipeline is rejected exactly as a bad top-level key is.
+
+A Control Plane 0.10 server rejects what 1.0 added:
+
+- mcp's `gemini_api_key`, `audit_trace_enabled` and
+  `audit_trace_metadata_only` keys.
+- the `gemini` provider value.
+- rag's `rerank` and `allow_include_sources` keys.
 
 ## Creating a Database
 
