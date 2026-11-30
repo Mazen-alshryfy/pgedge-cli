@@ -254,9 +254,9 @@ func TestPostgRESTDeployAppliesEveryFlag(t *testing.T) {
 	}
 }
 
-// TestPostgRESTDeployAcceptsBoundaryValues pins the inclusive edges, so
+// TestPostgRESTUpdateAcceptsBoundaryValues pins the inclusive edges, so
 // a `<` that should be `<=` is caught.
-func TestPostgRESTDeployAcceptsBoundaryValues(t *testing.T) {
+func TestPostgRESTUpdateAcceptsBoundaryValues(t *testing.T) {
 	for _, extra := range [][]string{
 		{"--served-schemas", "a"},
 		{"--served-schemas", "_" + strings.Repeat("a", 62)},

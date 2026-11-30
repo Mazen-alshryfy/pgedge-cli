@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 	"regexp"
+	"unicode/utf8"
 
 	"github.com/pgEdge/pgedge-cli/internal/cli"
 	"github.com/pgEdge/pgedge-cli/internal/module"
@@ -266,11 +267,11 @@ func validatePostgRESTFlags(
 				postgrestMaxOrigins, n), ExitUsage)
 		}
 		for _, o := range opts.corsAllowedOrigins {
-			if len(o) > postgrestMaxOriginLen {
+			if utf8.RuneCountInString(o) > postgrestMaxOriginLen {
 				return newExitError(fmt.Sprintf(
 					"--cors-allowed-origins: an origin is at most %d "+
 						"characters, got %d", postgrestMaxOriginLen,
-					len(o)), ExitUsage)
+					utf8.RuneCountInString(o)), ExitUsage)
 			}
 		}
 	}
