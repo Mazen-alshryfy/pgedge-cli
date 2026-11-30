@@ -45,11 +45,13 @@ in every output format, so pair them with `--max-lines 1000`, and with
 `--start-time` and `--end-time` around the moment you are looking at.
 
 Text output ends with a count on stderr, such as `100 records,
-2026-08-17T17:20:00Z to 2026-08-17T17:36:00Z.`, or `3 of 1000 fetched
-records match, ...` under a filter. When a fetch fills its page, a
+2026-08-17T17:20:00.125Z to 2026-08-17T17:36:00.069Z.`, or `3 of 1000
+fetched records match, ...` under a filter. When a fetch fills its page, a
 second line says `The fetch reached the --max-lines limit of 1000, so
 older records in the window may not have been read`. Read that line as
-"look further back": move `--end-time` earlier and read again.
+"look further back": read again with `--end-time` set to the oldest
+time in the count line, which carries milliseconds so no record is
+skipped. Records at that exact time can appear in both reads.
 `docs/managed/logs-and-metrics.md` of the pgEdge/pgedge-cli repository
 describes the record shape and reading logs around a failed task.
 

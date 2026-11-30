@@ -48,8 +48,8 @@ func TestLogsFilterAndCountLine(t *testing.T) {
 			name:    "unfiltered prints a count and span",
 			body:    mixedLogsBody,
 			wantOut: []string{"checkpoint complete", "no level here"},
-			wantErr: []string{"4 records, 2026-08-17T17:36:00Z to " +
-				"2026-08-17T17:36:00Z."},
+			wantErr: []string{"4 records, 2026-08-17T17:36:00.062Z to " +
+				"2026-08-17T17:36:00.069Z."},
 			notErr: []string{"--max-lines limit"},
 		},
 		{
@@ -160,19 +160,69 @@ func TestLogsFilterAppliesToJSON(t *testing.T) {
 	}
 }
 
-func TestLogFilterRefusesEmptyValues(t *testing.T) {
-	for _, args := range [][]string{
-		{"--level", "error,"},
-		{"--contains", ""},
-	} {
-		t.Run(strings.Join(args, " "), func(t *testing.T) {
-			rt, out, _ := testsupport.NewRuntime(t, "", "text")
-			url := testsupport.NewAuthedServer(t,
-				testsupport.JSONHandler(http.StatusOK, mixedLogsBody))
-			err := runAuthed(t, rt, out, url, append([]string{
-				"database", "logs", testDatabaseID}, args...)...)
+// TestNewFlagChecksPrecedeTheClient runs with no credentials: a test
+// that supplies them cannot see a check that moved after clientFromCmd.
+func TestNewFlagChecksPrecedeTheClient(t *testing.T) {
+	tests := []struct {
+		name   string
+		format string
+		args   []string
+	}{
+		{"empty level", "text",
+			[]string{"database", "logs", testDatabaseID, "--level", "error,"}},
+		{"empty contains", "json",
+			[]string{"database", "branch", "logs", testDatabaseID,
+				testBranchID, "--contains", ""}},
+		{"every with text", "text",
+			[]string{"database", "metrics", testDatabaseID, "--every", "10m"}},
+		{"every below a second", "json",
+			[]string{"database", "branch", "metrics", testDatabaseID,
+				testBranchID, "--every", "500ms"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			rt, out, _ := testsupport.NewRuntime(t, "", tc.format)
+			err := runManaged(t, rt, out, tc.args...)
 			if !isUsageExit(err) {
-				t.Errorf("err = %v, want exit %d", err, ExitUsage)
+				t.Errorf("err = %v, want exit %d (auth instead means the "+
+					"client is built before the check)", err, ExitUsage)
+			}
+		})
+	}
+}
+
+func TestMetricsSampleCountIgnoresInstanceTies(t *testing.T) {
+	rt, out, errb := testsupport.NewRuntime(t, "", "text")
+	url := testsupport.NewAuthedServer(t,
+		testsupport.JSONHandler(http.StatusOK, tiedMetricsBody))
+	if err := runAuthed(t, rt, out, url, "database", "metrics",
+		testDatabaseID); err != nil {
+		t.Fatalf("metrics: %v", err)
+	}
+	if !strings.Contains(errb.String(), "MIN and MAX span 1 sample in") {
+		t.Errorf("two instances at one time counted as two:\n%s",
+			errb.String())
+	}
+}
+
+// TestLogsFilterKeepsAnEmptyBodyAsSent: a filter must not turn a body
+// with no logs into a different JSON shape than the unfiltered read.
+func TestLogsFilterKeepsAnEmptyBodyAsSent(t *testing.T) {
+	for _, body := range []string{"null", `{}`, `{"logs":null}`} {
+		t.Run(body, func(t *testing.T) {
+			read := func(extra ...string) string {
+				rt, out, _ := testsupport.NewRuntime(t, "", "json")
+				url := testsupport.NewAuthedServer(t,
+					testsupport.JSONHandler(http.StatusOK, body))
+				if err := runAuthed(t, rt, out, url, append([]string{
+					"database", "logs", testDatabaseID}, extra...)...); err != nil {
+					t.Fatalf("logs: %v", err)
+				}
+				return out.String()
+			}
+			plain, filtered := read(), read("--level", "error")
+			if plain != filtered {
+				t.Errorf("unfiltered %q, filtered %q", plain, filtered)
 			}
 		})
 	}
@@ -203,32 +253,12 @@ func TestMetricsTextSummarisesEverySample(t *testing.T) {
 			t.Errorf("%s = %v, want %v", k, rows[k], w)
 		}
 	}
-	if !strings.Contains(errb.String(), "MIN and MAX span all 2 samples") {
+	if !strings.Contains(errb.String(), "MIN and MAX span 2 samples") {
 		t.Errorf("stderr has no sample count:\n%s", errb.String())
 	}
 }
 
 func TestMetricsEvery(t *testing.T) {
-	t.Run("refused with text output", func(t *testing.T) {
-		rt, out, _ := testsupport.NewRuntime(t, "", "text")
-		url := testsupport.NewAuthedServer(t,
-			testsupport.JSONHandler(http.StatusOK, managedMetricsBody))
-		err := runAuthed(t, rt, out, url, "database", "metrics",
-			testDatabaseID, "--every", "10m")
-		if !isUsageExit(err) {
-			t.Errorf("err = %v, want exit %d", err, ExitUsage)
-		}
-	})
-	t.Run("refused below a second", func(t *testing.T) {
-		rt, out, _ := testsupport.NewRuntime(t, "", "json")
-		url := testsupport.NewAuthedServer(t,
-			testsupport.JSONHandler(http.StatusOK, managedMetricsBody))
-		err := runAuthed(t, rt, out, url, "database", "metrics",
-			testDatabaseID, "--every", "500ms")
-		if !isUsageExit(err) {
-			t.Errorf("err = %v, want exit %d", err, ExitUsage)
-		}
-	})
 	t.Run("thins json to the newest sample per bucket",
 		func(t *testing.T) {
 			rt, out, _ := testsupport.NewRuntime(t, "", "json")

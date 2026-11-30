@@ -96,7 +96,7 @@ func renderLogs(rt *module.Runtime, resp *api.DatabaseLogsResponse,
 		fetched = resp.Logs
 	}
 	kept := fetched
-	if lf.active() {
+	if lf.active() && fetched != nil {
 		kept = make([]map[string]interface{}, 0, len(fetched))
 		for _, r := range fetched {
 			if lf.keep(r) {
@@ -106,7 +106,7 @@ func renderLogs(rt *module.Runtime, resp *api.DatabaseLogsResponse,
 	}
 
 	if rt.Output.Structured() {
-		if !lf.active() {
+		if resp == nil || !lf.active() {
 			return rt.Output.Print(resp, nil)
 		}
 		return rt.Output.Print(&api.DatabaseLogsResponse{Logs: kept}, nil)
@@ -158,8 +158,10 @@ func logsSummary(kept []map[string]interface{}, fetched int,
 	return fmt.Sprintf("%s, %s to %s.\n", count, oldest, newest)
 }
 
-// logsSpan reads the oldest and newest readable time, rendered as text
-// output renders a record's time. Order on the wire is not trusted.
+// logsSpan reads the oldest and newest readable time. It keeps the
+// milliseconds a record line drops, because the oldest is the
+// --end-time a reader pages back with, and a whole second would skip
+// records earlier in that second.
 func logsSpan(
 	records []map[string]interface{},
 ) (oldest, newest string, ok bool) {
@@ -176,7 +178,8 @@ func logsSpan(
 		return "", "", false
 	}
 	render := func(ms float64) string {
-		return time.UnixMilli(int64(ms)).UTC().Format(time.RFC3339)
+		return time.UnixMilli(int64(ms)).UTC().
+			Format("2006-01-02T15:04:05.000Z07:00")
 	}
 	return render(lo), render(hi), true
 }
@@ -338,8 +341,25 @@ func columnRange(s api.MetricSeries, col int) (minCell, maxCell string) {
 const metricMissing = "-"
 
 // sampleCountNote says how many samples MIN and MAX cover, so a reader
-// knows the table summarises a window rather than one moment.
+// knows the table summarises a window rather than one moment. It counts
+// distinct times, as singleSampleNote does, so two instances reporting
+// one bucket are one sample.
 func sampleCountNote(s api.MetricSeries) string {
-	return fmt.Sprintf("MIN and MAX span all %d samples in the window; "+
-		"VALUE is the one sample the time row names.\n", len(s.Values))
+	timeIdx := columnIndex(s.Columns, "time")
+	seen := map[float64]bool{}
+	for i := 0; timeIdx >= 0 && i < len(s.Values); i++ {
+		if t, ok := sampleTime(s, timeIdx, i); ok {
+			seen[t] = true
+		}
+	}
+	n := len(seen)
+	if n == 0 {
+		n = len(s.Values)
+	}
+	noun := "samples"
+	if n == 1 {
+		noun = "sample"
+	}
+	return fmt.Sprintf("MIN and MAX span %d %s in the window; VALUE is "+
+		"the one the time row names.\n", n, noun)
 }

@@ -36,8 +36,8 @@ var metricsIntervalRE = regexp.MustCompile(metricsIntervalPattern)
 // API accepts.
 const metricsIntervalMin = 1
 
-// databaseMetricColumns are the table headers. Two columns, not one per
-// metric: the series is ~36 columns wide, which no terminal renders.
+// databaseMetricColumns are the table headers. One row per metric, not
+// one column: the series is ~36 columns wide, which no terminal renders.
 var databaseMetricColumns = []string{"METRIC", "VALUE", "MIN", "MAX"}
 
 // newestUsableSample returns the newest sample with a value in every
@@ -417,9 +417,10 @@ VALUE from one sample, then MIN and MAX across every sample in the
 window, or '-' for a column with no numeric value such as
 instance_name. A line on stderr gives the number of samples MIN and
 MAX span. Choose json or yaml to get every sample. --every thins json
-and yaml to one sample per interval, the newest in each interval with
-intervals aligned to the epoch; it takes 1s or more and is refused with
-text output, which already covers every sample.
+and yaml to the newest sample in each interval, with intervals aligned
+to the epoch. That sample is kept as it arrived, complete or not, and
+every instance's row at its time is kept. --every takes 1s or more and
+is refused with text output, which already covers every sample.
 
 The VALUE sample is the newest COMPLETE one, not simply the newest.
 The trailing bucket is often still being scraped, so its container
@@ -547,7 +548,7 @@ Example:
 	f.StringVar(&endTime, "end-time", "",
 		"Window end as an RFC3339 timestamp")
 	f.DurationVar(&every, "every", 0,
-		"With -o json or yaml, keep one sample per interval (e.g. 10m)")
+		"With -o json or yaml, keep the newest sample per interval (e.g. 10m)")
 	return cmd
 }
 

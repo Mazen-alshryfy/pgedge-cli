@@ -54,8 +54,9 @@ back:
 Text mode ends with a count on stderr: how many records printed and the
 span of time they cover. When a read fills its `--max-lines` page, a
 second line says older records in the window may not have been read. To
-reach them, move `--end-time` back to the oldest time you were shown
-and read again.
+reach them, read again with `--end-time` set to the oldest time in the
+count line, which carries milliseconds for this purpose. Records at
+that exact time can appear in both reads.
 
 ### Filtering the Records
 
@@ -101,7 +102,9 @@ so text mode prints one row per metric under four headings:
 A line on stderr gives the number of samples MIN and MAX cover. To see
 every sample, ask for `-o json` or `-o yaml`. A day of samples is
 several hundred KB of JSON, so thin it with `--every`, which keeps the
-newest sample in each interval, aligned to the epoch:
+newest sample in each interval, aligned to the epoch. That sample is
+kept as it arrived, complete or not, and during an instance replacement
+both instances' rows at its time are kept:
 
     pgedge starfleet managed database metrics <database-id> \
       --window 1,day --every 10m -o json

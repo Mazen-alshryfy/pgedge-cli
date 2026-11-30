@@ -114,7 +114,9 @@ page --max-lines fetched, never older records in the window.
 Text output ends with a count on stderr: how many records printed and
 the span they cover, or how many of the fetched records matched a
 filter. When the fetch fills its --max-lines page, a second line says
-older records in the window may not have been read.
+older records in the window may not have been read. To reach them, set
+--end-time to the oldest time in the count line, which carries
+milliseconds; records at that exact time can appear in both reads.
 
 An empty result means no records in the window, not a broken endpoint.
 

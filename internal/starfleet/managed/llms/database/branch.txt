@@ -199,7 +199,7 @@ Read a branch's metrics
 | Flag | Required | Default | Description |
 |------|----------|---------|-------------|
 | `--end-time string` | No |  | Window end as an RFC3339 timestamp |
-| `--every duration` | No |  | With -o json or yaml, keep one sample per interval (e.g. 10m) |
+| `--every duration` | No |  | With -o json or yaml, keep the newest sample per interval (e.g. 10m) |
 | `--start-time string` | No |  | Window start as an RFC3339 timestamp |
 | `--window string` | No |  | Relative lookback window, in value,unit form (1 or more) |
 

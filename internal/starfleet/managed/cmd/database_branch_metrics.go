@@ -110,6 +110,6 @@ Example:
 	f.StringVar(&endTime, "end-time", "",
 		"Window end as an RFC3339 timestamp")
 	f.DurationVar(&every, "every", 0,
-		"With -o json or yaml, keep one sample per interval (e.g. 10m)")
+		"With -o json or yaml, keep the newest sample per interval (e.g. 10m)")
 	return cmd
 }
