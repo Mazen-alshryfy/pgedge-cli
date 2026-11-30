@@ -140,10 +140,12 @@ Each rule is stated in full on the page named beside it.
   recipe to a managed database. See the index's "Built-in roles" and
   `database postgrest`.
 - **Keep credentials out of the transcript.** When a tool needs the
-  password, write it to `.env` with `database env pull`. Pass
-  `--no-password` to `database connection-string` whenever its output
-  reaches the conversation, and leave out `database get -o json`,
-  which prints every node's password. Both `env pull` and
+  password, write it to `.env` with `database env pull`. That replaces
+  an existing `DATABASE_URL` line, so when the file already sets one,
+  ask the user first, or pass `--var` or `--file` to write elsewhere.
+  Pass `--no-password` to `database connection-string` whenever its
+  output reaches the conversation, and leave out `database get -o
+  json`, which prints every node's password. Both `env pull` and
   `connection-string` carry the `admin` role's credentials. The API
   returns no password for another role, so a rotated `app` password
   cannot be read back. See `database connection-string`.
