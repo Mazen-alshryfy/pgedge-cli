@@ -37,6 +37,11 @@ func addLogFilterFlags(f *pflag.FlagSet, lf *logFilter) {
 func validateLogFilter(rt *module.Runtime, f *pflag.FlagSet,
 	lf *logFilter,
 ) error {
+	if f.Changed("level") && len(lf.levels) == 0 {
+		return newExitError(
+			"invalid --level value: a level name cannot be empty",
+			ExitUsage)
+	}
 	for i, l := range lf.levels {
 		lf.levels[i] = strings.TrimSpace(l)
 		if lf.levels[i] == "" {
@@ -135,7 +140,7 @@ func renderLogs(rt *module.Runtime, resp *api.DatabaseLogsResponse,
 	// Last, so it survives a reader that keeps only the head and tail of
 	// a long output.
 	fmt.Fprint(rt.Stderr, logsSummary(kept, len(fetched), lf.active()))
-	fmt.Fprint(rt.Stderr, logsLimitNote(len(fetched), limit))
+	fmt.Fprint(rt.Stderr, logsLimitNote(fetched, limit))
 	return nil
 }
 
@@ -186,17 +191,22 @@ func logsSpan(
 
 // logsLimitNote fires when a fetch filled its page, so older records in
 // the window may not have been read. A filter cannot see them either.
-func logsLimitNote(fetched, limit int) string {
+// It names the oldest FETCHED time, not the oldest kept one: a filter
+// that kept nothing still leaves a place to page back from.
+func logsLimitNote(fetched []map[string]interface{}, limit int) string {
 	if limit <= 0 {
 		limit = logsMaxLinesDefault
 	}
-	if fetched < limit {
+	if len(fetched) < limit {
 		return ""
 	}
 	fix := "move --end-time earlier to read them"
+	if oldest, _, ok := logsSpan(fetched); ok {
+		fix = "read again with --end-time " + oldest + " to read them"
+	}
 	if limit < logsMaxLinesMax {
-		fix = fmt.Sprintf("raise --max-lines (%d at most) or move "+
-			"--end-time earlier to read them", logsMaxLinesMax)
+		fix = fmt.Sprintf("raise --max-lines (%d at most) or %s",
+			logsMaxLinesMax, fix)
 	}
 	return fmt.Sprintf("The fetch reached the --max-lines limit of %d, "+
 		"so older records in the window may not have been read; %s.\n",
@@ -229,7 +239,7 @@ func thinSeries(s api.MetricSeries, every time.Duration) api.MetricSeries {
 	if timeIdx < 0 {
 		return s
 	}
-	width := float64(every.Milliseconds())
+	width := float64(every) / float64(time.Millisecond)
 	newest := map[float64]float64{}
 	for i := range s.Values {
 		if t, ok := sampleTime(s, timeIdx, i); ok {
@@ -286,13 +296,16 @@ func renderMetrics(rt *module.Runtime, resp *api.MetricSeriesContainer,
 			}
 			notes = append(notes, sampleCountNote(s))
 			for i, name := range s.Columns {
-				if i >= len(latest) {
-					break
-				}
 				lo, hi := columnRange(s, i)
+				value := metricMissing
+				if i < len(latest) {
+					value = metricfmt.Value(latest[i])
+				} else if lo == metricMissing {
+					continue
+				}
 				rows = append(rows, metricRow{
 					name:  name,
-					value: metricfmt.Value(latest[i]),
+					value: value,
 					min:   lo,
 					max:   hi,
 				})

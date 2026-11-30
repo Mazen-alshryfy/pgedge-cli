@@ -53,10 +53,11 @@ back:
 
 Text mode ends with a count on stderr: how many records printed and the
 span of time they cover. When a read fills its `--max-lines` page, a
-second line says older records in the window may not have been read. To
-reach them, read again with `--end-time` set to the oldest time in the
-count line, which carries milliseconds for this purpose. Records at
-that exact time can appear in both reads.
+second line says older records in the window may not have been read and
+names the `--end-time` to read further back with: the oldest time the
+read fetched, to the millisecond. Records stamped at that exact
+millisecond sit on the page boundary, so one can be read twice or
+missed.
 
 ### Filtering the Records
 

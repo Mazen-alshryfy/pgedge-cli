@@ -81,10 +81,11 @@ func TestLogsFilterAndCountLine(t *testing.T) {
 			wantErr: []string{"--max-lines limit of 100", "raise --max-lines"},
 		},
 		{
-			name:    "a filter on a full page still warns",
-			body:    logsBodyOf(logsMaxLinesDefault),
-			args:    []string{"--level", "error"},
-			wantErr: []string{"0 of 100 fetched records match.", "limit of 100"},
+			name: "a filter on a full page still warns",
+			body: logsBodyOf(logsMaxLinesDefault),
+			args: []string{"--level", "error"},
+			wantErr: []string{"0 of 100 fetched records match.", "limit of 100",
+				"--end-time 2026-08-17T17:36:00.001Z"},
 		},
 		{
 			name:    "a page short of an explicit limit does not warn",
@@ -98,7 +99,7 @@ func TestLogsFilterAndCountLine(t *testing.T) {
 			body: logsBodyOf(logsMaxLinesMax),
 			args: []string{"--max-lines", "1000"},
 			wantErr: []string{"limit of 1000",
-				"move --end-time earlier to read them"},
+				"read again with --end-time 2026-08-17T17:36:00.001Z"},
 			notErr: []string{"raise --max-lines"},
 		},
 	}
@@ -170,6 +171,8 @@ func TestNewFlagChecksPrecedeTheClient(t *testing.T) {
 	}{
 		{"empty level", "text",
 			[]string{"database", "logs", testDatabaseID, "--level", "error,"}},
+		{"level given no value", "text",
+			[]string{"database", "logs", testDatabaseID, "--level", ""}},
 		{"empty contains", "json",
 			[]string{"database", "branch", "logs", testDatabaseID,
 				testBranchID, "--contains", ""}},
@@ -258,6 +261,29 @@ func TestMetricsTextSummarisesEverySample(t *testing.T) {
 	}
 }
 
+// TestMetricsTextKeepsAColumnThePartialSampleLacks: with no complete
+// sample, VALUE comes from a row shorter than the columns, and the
+// metrics past its end still need their MIN and MAX.
+func TestMetricsTextKeepsAColumnThePartialSampleLacks(t *testing.T) {
+	rt, out, _ := testsupport.NewRuntime(t, "", "text")
+	url := testsupport.NewAuthedServer(t, testsupport.JSONHandler(
+		http.StatusOK, `{"series":[{"name":"","columns":["time","a","b"],`+
+			`"values":[[1000,null,9],[2000,2]]}]}`))
+	if err := runAuthed(t, rt, out, url, "database", "metrics",
+		testDatabaseID); err != nil {
+		t.Fatalf("metrics: %v", err)
+	}
+	for _, line := range strings.Split(out.String(), "\n") {
+		if f := strings.Fields(line); len(f) > 0 && f[0] == "b" {
+			if got := strings.Join(f[1:], " "); got != "- 9 9" {
+				t.Errorf("b = %q, want \"- 9 9\"", got)
+			}
+			return
+		}
+	}
+	t.Errorf("no row for b:\n%s", out.String())
+}
+
 func TestMetricsEvery(t *testing.T) {
 	t.Run("thins json to the newest sample per bucket",
 		func(t *testing.T) {
@@ -331,6 +357,21 @@ func TestThinSeries(t *testing.T) {
 				t.Errorf("kept %v, want %v", vs, tc.want)
 			}
 		})
+	}
+}
+
+// TestThinSeriesKeepsSubMillisecondEvery: truncating 10m500us to 10m
+// moves the bucket edges, and with them which rows survive.
+func TestThinSeriesKeepsSubMillisecondEvery(t *testing.T) {
+	got := thinSeries(api.MetricSeries{
+		Columns: []string{"time"},
+		Values: [][]interface{}{
+			{1776001480000.0}, {1776002080000.0}, {1776002140000.0},
+		},
+	}, 10*time.Minute+500*time.Microsecond)
+	want := "[[1.77600208e+12] [1.77600214e+12]]"
+	if fmt.Sprint(got.Values) != want {
+		t.Errorf("kept %v, want %s", got.Values, want)
 	}
 }
 

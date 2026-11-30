@@ -208,8 +208,9 @@ var stderrComposedMessages = map[string]struct {
 		map[string]bool{
 			"../starfleet/managed/cmd/observability_output.go": true,
 		}},
-	"logsLimitNote(len(fetched), limit)": {
-		"counts and flag names only -- no API field reaches it",
+	"logsLimitNote(fetched, limit)": {
+		"counts, flag names and an RFC3339 time rendered from a " +
+			"number -- no API string reaches it",
 		map[string]bool{
 			"../starfleet/managed/cmd/observability_output.go": true,
 		}},
