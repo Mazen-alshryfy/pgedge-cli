@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -364,11 +365,14 @@ func TestRAGUpdateWithoutDeployedServiceExplainsItself(t *testing.T) {
 
 func TestPostgRESTRejectsOutOfRangeValues(t *testing.T) {
 	cases := map[string][]string{
-		"db-pool low":   {"--db-pool", "0"},
-		"db-pool high":  {"--db-pool", "31"},
-		"max-rows low":  {"--max-rows", "0"},
-		"max-rows high": {"--max-rows", "10001"},
-		"jwt too short": {"--jwt-secret", "short"},
+		"no schemas":       {"--served-schemas", ""},
+		"17 schemas":       {"--served-schemas", schemaList(17)},
+		"uppercase schema": {"--served-schemas", "Public"},
+		"digit first":      {"--served-schemas", "1st"},
+		"64-char schema":   {"--served-schemas", strings.Repeat("a", 64)},
+		"33 origins":       {"--cors-allowed-origins", originList(33)},
+		"256-char origin": {"--cors-allowed-origins",
+			"https://" + strings.Repeat("a", 248)},
 	}
 	for name, extra := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -394,18 +398,38 @@ func TestPostgRESTUpdatePreservesDeployedConfig(t *testing.T) {
 
 	rt, out, _ := testsupport.NewRuntime(t, "", "text")
 	err := runAuthed(t, rt, out, url, "database", "postgrest", "update",
-		testDatabaseID, "--max-rows", "500")
+		testDatabaseID, "--cors=false")
 	if err != nil {
 		t.Fatalf("postgrest update: %v", err)
 	}
-	// db_schemas and db_anon_role are required and were not passed, so
-	// they must have come from the deployed service.
-	if !strings.Contains(rec.Body, `"db_schemas":"public"`) {
-		t.Errorf("db_schemas was not preserved; body: %s", rec.Body)
+	// Only --cors was passed, so the schemas and the origins must have
+	// come from the deployed service.
+	for _, want := range []string{
+		`"served_schemas":["public","api"]`,
+		`"cors":{"allowed_origins":["https://app.example.com"],"enabled":false}`,
+	} {
+		if !strings.Contains(rec.Body, want) {
+			t.Errorf("body missing %s:\n%s", want, rec.Body)
+		}
 	}
-	if !strings.Contains(rec.Body, `"db_anon_role":"anon"`) {
-		t.Errorf("db_anon_role was not preserved; body: %s", rec.Body)
+}
+
+// schemaList returns n distinct valid schema names, comma-joined.
+func schemaList(n int) string {
+	names := make([]string, n)
+	for i := range names {
+		names[i] = fmt.Sprintf("s%d", i)
 	}
+	return strings.Join(names, ",")
+}
+
+// originList returns n distinct origins, comma-joined.
+func originList(n int) string {
+	origins := make([]string, n)
+	for i := range origins {
+		origins[i] = fmt.Sprintf("https://a%d.example.com", i)
+	}
+	return strings.Join(origins, ",")
 }
 
 // TestServiceWritesSendNoPlacement pins the managed/byoc divergence in
@@ -481,7 +505,7 @@ func TestServiceWriteCarriesTheExistingServiceID(t *testing.T) {
 	}{
 		"mcp update":       {[]string{"database", "mcp", "update", testDatabaseID, "--allow-writes"}, "mcp", "mcp00001"},
 		"rag update":       {[]string{"database", "rag", "update", testDatabaseID, "--top-n", "5"}, "rag", "rag00001"},
-		"postgrest update": {[]string{"database", "postgrest", "update", testDatabaseID, "--max-rows", "500"}, "postgrest", "pgr00001"},
+		"postgrest update": {[]string{"database", "postgrest", "update", testDatabaseID, "--cors=false"}, "postgrest", "pgr00001"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

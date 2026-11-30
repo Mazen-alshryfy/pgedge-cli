@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"regexp"
 
 	"github.com/pgEdge/pgedge-cli/internal/cli"
 	"github.com/pgEdge/pgedge-cli/internal/module"
@@ -9,29 +10,27 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// PostgREST config bounds the API enforces. Checking them here turns a
-// 400 round trip into an immediate, specific error.
+// PostgREST config bounds from the managed spec's
+// PostgRESTServiceConfig and PostgRESTCorsConfig. Checking them here
+// turns a 400 round trip into an immediate, specific error.
 const (
-	postgrestMinDBPool  = 1
-	postgrestMaxDBPool  = 30
-	postgrestMinMaxRows = 1
-	postgrestMaxMaxRows = 10000
-	postgrestMinJWTLen  = 32
+	postgrestMinSchemas   = 1
+	postgrestMaxSchemas   = 16
+	postgrestMaxOrigins   = 32
+	postgrestMaxOriginLen = 255
 )
+
+// postgrestSchemaName is served_schemas' item pattern in the spec.
+var postgrestSchemaName = regexp.MustCompile(`^[a-z_][a-z0-9_]{0,62}$`)
 
 // postgrestServiceOpts collects the deploy/update flag values so
 // applyPostgRESTService can assemble the request without reaching for
 // package-level state. There is no targetNodes field — see
 // mcpServiceOpts.
 type postgrestServiceOpts struct {
-	dbSchemas       string
-	dbAnonRole      string
-	dbPool          int
-	maxRows         int
-	corsOrigins     string
-	jwtSecret       string
-	jwtAudience     string
-	jwtRoleClaimKey string
+	servedSchemas      []string
+	cors               bool
+	corsAllowedOrigins []string
 }
 
 // NewDatabasePostgRESTCmd builds the `pgedge starfleet managed database
@@ -54,8 +53,9 @@ update fails if none is.
 
 Example:
   pgedge starfleet managed database postgrest deploy <database_id> \
-    --db-schemas public --db-anon-role app_read_only
-  pgedge starfleet managed database postgrest update <database_id> --max-rows 500`,
+    --served-schemas public,api
+  pgedge starfleet managed database postgrest update <database_id> \
+    --cors --cors-allowed-origins https://app.example.com`,
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			return c.Help()
@@ -82,18 +82,19 @@ PostgREST is not yet supported on managed databases: the platform
 rejects the service type, so this command currently fails with a
 400. mcp and rag are the service types that deploy today.
 
-Use it to expose the database's schemas over REST. --db-schemas and
---db-anon-role are required: they decide what is exposed and which
-role unauthenticated requests run as. deploy creates the service: if
-one is already deployed on this database, it fails and points you at
-update instead of reconfiguring it.
+Use it to expose the database's schemas over REST. Every flag is
+optional: --served-schemas defaults to public, and CORS is off by
+default. The connection pool, row limits, timeouts and rate limits
+follow from the database's size, and requests are authenticated with
+the database's API keys. deploy creates the service: if one is
+already deployed on this database, it fails and points you at update
+instead of reconfiguring it.
 
 Example:
+  pgedge starfleet managed database postgrest deploy <database_id>
   pgedge starfleet managed database postgrest deploy <database_id> \
-    --db-schemas public --db-anon-role app_read_only
-  pgedge starfleet managed database postgrest deploy <database_id> \
-    --db-schemas public,api --db-anon-role app_read_only \
-    --jwt-secret <32-char-minimum-secret>`,
+    --served-schemas api,public \
+    --cors --cors-allowed-origins https://app.example.com`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return applyPostgRESTService(
@@ -101,8 +102,6 @@ Example:
 		},
 	}
 	bindPostgRESTFlags(cmd, opts)
-	_ = cmd.MarkFlagRequired("db-schemas")
-	_ = cmd.MarkFlagRequired("db-anon-role")
 	addWaitFlags(cmd)
 	cli.MarkMutating(cmd)
 
@@ -124,11 +123,8 @@ none is deployed, it fails and points you at deploy instead of
 creating one.
 
 Only the flags you pass are changed; every other setting is read
-from the deployed service and preserved.
-
---jwt-secret is write-only and never returned, so the CLI cannot
-read it back, but the API keeps the stored secret when an update
-omits it. Pass --jwt-secret only to rotate it.
+from the deployed service and preserved. --served-schemas and
+--cors-allowed-origins each replace the whole list.
 
 PostgREST is not yet supported on managed databases: the platform
 rejects the service type outright, so deploy always fails with a
@@ -141,9 +137,10 @@ before the guard, so unconfigured credentials answer 5 instead.
 mcp and rag are the service types that deploy today.
 
 Example:
-  pgedge starfleet managed database postgrest update <database_id> --max-rows 500
   pgedge starfleet managed database postgrest update <database_id> \
-    --db-schemas public,api`,
+    --served-schemas public,api
+  pgedge starfleet managed database postgrest update <database_id> \
+    --cors=false`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return applyPostgRESTService(
@@ -163,22 +160,18 @@ func bindPostgRESTFlags(
 	cmd *cobra.Command, opts *postgrestServiceOpts,
 ) {
 	f := cmd.Flags()
-	f.StringVar(&opts.dbSchemas, "db-schemas", "",
-		"Comma-separated schemas to expose as REST (e.g. public,api)")
-	f.StringVar(&opts.dbAnonRole, "db-anon-role", "",
-		"Postgres role used for unauthenticated requests")
-	f.IntVar(&opts.dbPool, "db-pool", 0,
-		"Database connections to keep open (1-30, default 10)")
-	f.IntVar(&opts.maxRows, "max-rows", 0,
-		"Maximum rows returned per request (1-10000, default 1000)")
-	f.StringVar(&opts.corsOrigins, "cors-origins", "",
-		"Comma-separated list of allowed CORS origins")
-	f.StringVar(&opts.jwtSecret, "jwt-secret", "",
-		"JWT signing secret (min 32 chars); write-only, never returned")
-	f.StringVar(&opts.jwtAudience, "jwt-audience", "",
-		"JWT audience claim to require")
-	f.StringVar(&opts.jwtRoleClaimKey, "jwt-role-claim-key", "",
-		"JSONPath to the role claim inside the JWT")
+	f.StringSliceVar(&opts.servedSchemas, "served-schemas", nil,
+		fmt.Sprintf("Schemas to expose as REST, comma-separated "+
+			"(%d-%d; the first is served when a request names none; "+
+			"defaults to public)", postgrestMinSchemas,
+			postgrestMaxSchemas))
+	f.BoolVar(&opts.cors, "cors", false,
+		"Let browser-hosted clients on other origins call the API; "+
+			"--cors=false turns it off")
+	f.StringSliceVar(&opts.corsAllowedOrigins, "cors-allowed-origins",
+		nil, fmt.Sprintf("Exact origins allowed while CORS is on, "+
+			"as scheme://host[:port], comma-separated (at most %d)",
+			postgrestMaxOrigins))
 }
 
 // --- shared implementation ---
@@ -194,7 +187,7 @@ func applyPostgRESTService(
 	if err != nil {
 		return err
 	}
-	if err := validatePostgRESTFlags(cmd, opts, intent); err != nil {
+	if err := validatePostgRESTFlags(cmd, opts); err != nil {
 		return err
 	}
 
@@ -214,13 +207,9 @@ func applyPostgRESTService(
 	}
 
 	// Start from the deployed configuration so an update touches only
-	// the flags the caller passed. DbSchemas and DbAnonRole are
-	// non-pointer required fields, so a config rebuilt from flags would
-	// send empty ones and be rejected.
+	// the flags the caller passed.
 	cfg := existingPostgRESTConfig(db)
-	if err := applyPostgRESTFlags(cmd, opts, &cfg); err != nil {
-		return err
-	}
+	applyPostgRESTFlags(cmd, opts, &cfg)
 
 	newSvc := api.ServiceConfig{
 		ServiceType:     api.Postgrest,
@@ -234,11 +223,6 @@ func applyPostgRESTService(
 // existingPostgRESTConfig returns a copy of the PostgREST
 // configuration already deployed on the database, or a zero config
 // when no PostgREST service is present.
-//
-// JwtSecret is always absent: the API omits it, and it must never be
-// returned. As with RAG's keys, the API restores an omitted secret on a
-// reconfiguration — see existingRAGConfig for the mechanism and why
-// carrying the service_id is what makes it reach.
 func existingPostgRESTConfig(
 	db *api.ManagedDatabase,
 ) api.PostgRESTServiceConfig {
@@ -251,59 +235,43 @@ func existingPostgRESTConfig(
 
 // validatePostgRESTFlags refuses every PostgREST flag value a caller
 // can get wrong on their own, with ExitUsage. Call it before
-// clientFromCmd, which resolves credentials; otherwise
-// `postgrest deploy --db-pool 0` with none configured answers exit 5
-// "no credentials found" for a number the caller can see is out of
-// range. validatePgVersion runs early for the same reason.
-//
-// Duplicated from byoc's twin deliberately, like the rest of this
-// file: the two run over different generated config types, so a fix to
-// one does not fix the other and each carries its own test.
+// clientFromCmd, which resolves credentials; otherwise a bad schema
+// name with none configured answers exit 5 "no credentials found".
 func validatePostgRESTFlags(
-	cmd *cobra.Command, opts *postgrestServiceOpts, intent serviceIntent,
+	cmd *cobra.Command, opts *postgrestServiceOpts,
 ) error {
 	f := cmd.Flags()
 
-	if f.Changed("db-pool") &&
-		(opts.dbPool < postgrestMinDBPool ||
-			opts.dbPool > postgrestMaxDBPool) {
-		return newExitError(fmt.Sprintf(
-			"--db-pool must be between %d and %d, got %d",
-			postgrestMinDBPool, postgrestMaxDBPool, opts.dbPool),
-			ExitUsage)
-	}
-	if f.Changed("max-rows") &&
-		(opts.maxRows < postgrestMinMaxRows ||
-			opts.maxRows > postgrestMaxMaxRows) {
-		return newExitError(fmt.Sprintf(
-			"--max-rows must be between %d and %d, got %d",
-			postgrestMinMaxRows, postgrestMaxMaxRows, opts.maxRows),
-			ExitUsage)
-	}
-	if f.Changed("jwt-secret") &&
-		len(opts.jwtSecret) < postgrestMinJWTLen {
-		return newExitError(fmt.Sprintf(
-			"--jwt-secret must be at least %d characters, got %d",
-			postgrestMinJWTLen, len(opts.jwtSecret)), ExitUsage)
-	}
-
-	// deploy only: it starts from an empty configuration, so a missing
-	// required field is the caller's. An update inherits them from the
-	// deployed service, not yet read, so applyPostgRESTFlags checks
-	// that case. MarkFlagRequired tests only Changed, so
-	// `--db-schemas ""` gets past cobra to here.
-	if intent == intentDeploy {
-		var missing []string
-		if opts.dbSchemas == "" {
-			missing = append(missing, "--db-schemas")
-		}
-		if opts.dbAnonRole == "" {
-			missing = append(missing, "--db-anon-role")
-		}
-		if len(missing) > 0 {
+	if f.Changed("served-schemas") {
+		n := len(opts.servedSchemas)
+		if n < postgrestMinSchemas || n > postgrestMaxSchemas {
 			return newExitError(fmt.Sprintf(
-				"%s %s required to deploy a PostgREST service",
-				joinFlags(missing), pluralIs(len(missing))), ExitUsage)
+				"--served-schemas takes %d to %d schemas, got %d",
+				postgrestMinSchemas, postgrestMaxSchemas, n), ExitUsage)
+		}
+		for _, s := range opts.servedSchemas {
+			if !postgrestSchemaName.MatchString(s) {
+				return newExitError(fmt.Sprintf(
+					"--served-schemas: %q is not a schema name the API "+
+						"accepts (lowercase letters, digits and "+
+						"underscores, not starting with a digit, at "+
+						"most 63 characters)", s), ExitUsage)
+			}
+		}
+	}
+	if f.Changed("cors-allowed-origins") {
+		if n := len(opts.corsAllowedOrigins); n > postgrestMaxOrigins {
+			return newExitError(fmt.Sprintf(
+				"--cors-allowed-origins takes at most %d origins, got %d",
+				postgrestMaxOrigins, n), ExitUsage)
+		}
+		for _, o := range opts.corsAllowedOrigins {
+			if len(o) > postgrestMaxOriginLen {
+				return newExitError(fmt.Sprintf(
+					"--cors-allowed-origins: an origin is at most %d "+
+						"characters, got %d", postgrestMaxOriginLen,
+					len(o)), ExitUsage)
+			}
 		}
 	}
 	return nil
@@ -315,58 +283,28 @@ func validatePostgRESTFlags(
 func applyPostgRESTFlags(
 	cmd *cobra.Command, opts *postgrestServiceOpts,
 	cfg *api.PostgRESTServiceConfig,
-) error {
+) {
 	f := cmd.Flags()
 
-	if f.Changed("db-schemas") {
-		cfg.DbSchemas = opts.dbSchemas
+	if f.Changed("served-schemas") {
+		schemas := append([]string(nil), opts.servedSchemas...)
+		cfg.ServedSchemas = &schemas
 	}
-	if f.Changed("db-anon-role") {
-		cfg.DbAnonRole = opts.dbAnonRole
+	if !f.Changed("cors") && !f.Changed("cors-allowed-origins") {
+		return
 	}
-	if f.Changed("db-pool") {
-		cfg.DbPool = &opts.dbPool
+	// A copy, so the overlay never writes through to the deployed
+	// service's config that buildServiceList still holds.
+	cors := api.PostgRESTCorsConfig{}
+	if cfg.Cors != nil {
+		cors = *cfg.Cors
 	}
-	if f.Changed("max-rows") {
-		cfg.MaxRows = &opts.maxRows
+	if f.Changed("cors") {
+		cors.Enabled = opts.cors
 	}
-	if f.Changed("cors-origins") {
-		cfg.CorsOrigins = &opts.corsOrigins
+	if f.Changed("cors-allowed-origins") {
+		origins := append([]string(nil), opts.corsAllowedOrigins...)
+		cors.AllowedOrigins = &origins
 	}
-	if f.Changed("jwt-secret") {
-		cfg.JwtSecret = &opts.jwtSecret
-	}
-	if f.Changed("jwt-audience") {
-		cfg.JwtAudience = &opts.jwtAudience
-	}
-	if f.Changed("jwt-role-claim-key") {
-		cfg.JwtRoleClaimKey = &opts.jwtRoleClaimKey
-	}
-
-	// Both fields are required by the API. deploy was checked by
-	// validatePostgRESTFlags, so what reaches here is
-	// `update --db-schemas ""`, whose overlay blanked a field the
-	// deployed service had filled. The caller typed that value, so
-	// ExitUsage is right.
-	var missing []string
-	if cfg.DbSchemas == "" {
-		missing = append(missing, "--db-schemas")
-	}
-	if cfg.DbAnonRole == "" {
-		missing = append(missing, "--db-anon-role")
-	}
-	if len(missing) > 0 {
-		return newExitError(fmt.Sprintf(
-			"%s cannot be empty: a PostgREST service requires %s",
-			joinFlags(missing), pronoun(len(missing))), ExitUsage)
-	}
-	return nil
-}
-
-// pronoun is "it" or "them", for a message naming one flag or several.
-func pronoun(n int) string {
-	if n == 1 {
-		return "it"
-	}
-	return "them"
+	cfg.Cors = &cors
 }

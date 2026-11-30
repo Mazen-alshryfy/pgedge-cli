@@ -97,7 +97,7 @@ func TestManagedServiceMutationsWait(t *testing.T) {
 		{"rag update", []string{"database", "rag", "update",
 			testDatabaseID, "--top-n", "5"}},
 		{"postgrest update", []string{"database", "postgrest", "update",
-			testDatabaseID, "--max-rows", "500"}},
+			testDatabaseID, "--cors=false"}},
 		{"service remove", []string{"database", "service", "remove",
 			testDatabaseID, "mcp", "--force"}},
 	}

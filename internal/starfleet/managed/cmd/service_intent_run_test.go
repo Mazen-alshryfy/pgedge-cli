@@ -38,7 +38,7 @@ const ragOnlyServiceJSON = `[
 
 const postgrestOnlyServiceJSON = `[
 	{"service_id":"pgr00001","service_type":"postgrest","state":"running",
-	 "postgrest_config":{"db_schemas":"public","db_anon_role":"anon"}}
+	 "postgrest_config":{"served_schemas":["public","api"],"cors":{"enabled":true,"allowed_origins":["https://app.example.com"]}}}
 ]`
 
 // requireExitOne asserts err is an *ExitError with ExitGeneral (1) —
@@ -336,8 +336,7 @@ func TestServiceIntentPostgREST(t *testing.T) {
 			http.StatusOK, databaseJSON(testDatabaseID, "")))
 		rt, out, _ := testsupport.NewRuntime(t, "", "text")
 		if err := runAuthed(t, rt, out, url, "database", "postgrest",
-			"deploy", testDatabaseID, "--db-schemas", "public",
-			"--db-anon-role", "anon"); err != nil {
+			"deploy", testDatabaseID, "--served-schemas", "public"); err != nil {
 			t.Fatalf("postgrest deploy: %v", err)
 		}
 		if rec.Calls != 1 {
@@ -353,8 +352,7 @@ func TestServiceIntentPostgREST(t *testing.T) {
 				http.StatusOK, databaseJSON(testDatabaseID, "")))
 			rt, out, _ := testsupport.NewRuntime(t, "", "text")
 			err := runAuthed(t, rt, out, url, "database", "postgrest",
-				"deploy", testDatabaseID, "--db-schemas", "public",
-				"--db-anon-role", "anon")
+				"deploy", testDatabaseID, "--served-schemas", "public")
 			requireExitOne(t, err)
 			if !strings.Contains(err.Error(), "postgrest update") {
 				t.Errorf("error does not name postgrest update: %v", err)
@@ -372,7 +370,7 @@ func TestServiceIntentPostgREST(t *testing.T) {
 			http.StatusOK, databaseJSON(testDatabaseID, "")))
 		rt, out, _ := testsupport.NewRuntime(t, "", "text")
 		if err := runAuthed(t, rt, out, url, "database", "postgrest",
-			"update", testDatabaseID, "--max-rows", "500"); err != nil {
+			"update", testDatabaseID, "--cors=false"); err != nil {
 			t.Fatalf("postgrest update: %v", err)
 		}
 		if rec.Calls != 1 {
@@ -388,7 +386,7 @@ func TestServiceIntentPostgREST(t *testing.T) {
 				http.StatusOK, databaseJSON(testDatabaseID, "")))
 			rt, out, _ := testsupport.NewRuntime(t, "", "text")
 			err := runAuthed(t, rt, out, url, "database", "postgrest",
-				"update", testDatabaseID, "--max-rows", "500")
+				"update", testDatabaseID, "--cors=false")
 			requireExitOne(t, err)
 			if !strings.Contains(err.Error(), "postgrest deploy") {
 				t.Errorf("error does not name postgrest deploy: %v", err)
@@ -407,8 +405,7 @@ func TestServiceIntentPostgREST(t *testing.T) {
 				http.StatusOK, databaseJSON(testDatabaseID, "")))
 			rt, out, _ := testsupport.NewRuntime(t, "", "text")
 			if err := runAuthed(t, rt, out, url, "database", "postgrest",
-				"deploy", testDatabaseID, "--db-schemas", "public",
-				"--db-anon-role", "anon"); err != nil {
+				"deploy", testDatabaseID, "--served-schemas", "public"); err != nil {
 				t.Fatalf("postgrest deploy alongside an existing mcp "+
 					"service: %v", err)
 			}

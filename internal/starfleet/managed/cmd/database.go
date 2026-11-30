@@ -467,6 +467,8 @@ func newDatabaseCreateCmd(rt *module.Runtime) *cobra.Command {
 		options     []string
 		allow       createAllowOpts
 		link        bool
+		replicas    int
+		syncRepl    bool
 	)
 	cmd := &cobra.Command{
 		Use:   "create",
@@ -503,6 +505,12 @@ the Postgres endpoint's allowlist at create time; with none of them
 the database is created closed and the CLI says so. --open admits
 every address and cannot be combined with the other two. Services
 get their own allowlists when they are deployed.
+
+--replicas adds 0 to 2 replicas beside the primary, each in its own
+availability zone; omitted, there are none.
+--synchronous-replication makes each commit wait for one replica, so
+a failover never loses a committed write. It is accepted only with
+--replicas 2, where it defaults to on.
 
 --link links the current folder to the new database once it is
 available, as 'database link' does, so 'pgedge env pull' can write
@@ -568,6 +576,10 @@ Example:
 			}
 
 			if err := allow.precheck(); err != nil {
+				return err
+			}
+			if err := validateReplicaFlags(cmd, replicas, syncRepl,
+				true); err != nil {
 				return err
 			}
 
@@ -636,6 +648,12 @@ Example:
 			}
 			if cmd.Flags().Changed("options") {
 				body.Options = &options
+			}
+			if cmd.Flags().Changed("replicas") {
+				body.Replicas = &replicas
+			}
+			if cmd.Flags().Changed("synchronous-replication") {
+				body.SynchronousReplication = &syncRepl
 			}
 
 			rules, err := allow.rules(rt, client)
@@ -724,6 +742,7 @@ Example:
 			"defaults to the newest supported version)")
 	f.StringSliceVar(&options, "options", nil,
 		"Comma-separated list of options")
+	bindReplicaFlags(cmd, &replicas, &syncRepl)
 	bindCreateAllowFlags(cmd, &allow, "Postgres")
 	f.BoolVar(&link, "link", false,
 		"Link the current folder to the new database (needs --wait or --follow)")
@@ -794,12 +813,14 @@ func newDatabaseUpdateCmd(rt *module.Runtime) *cobra.Command {
 		displayName        string
 		options            []string
 		deletionProtection bool
+		replicas           int
+		syncRepl           bool
 	)
 	cmd := &cobra.Command{
 		Use:   "update <database_id>",
 		Short: "Update a managed database",
-		Long: `update changes a managed database's display name, options
-or deletion protection.
+		Long: `update changes a managed database's display name, options,
+deletion protection or replicas.
 
 Only the flags you pass are changed. Size is not updatable here —
 use 'pgedge starfleet managed database resize'. Services are managed by the
@@ -808,6 +829,11 @@ mcp, rag, postgrest and service subcommands.
 With --deletion-protection, the API refuses to delete the database
 until it is turned off again. That is enforced server-side, so it
 holds for the web UI and any other client too, not just this one.
+
+--replicas sets the number of replicas beside the primary, 0 to 2.
+Dropping below 2 turns synchronous replication off, and going to 2
+turns it on unless --synchronous-replication=false is passed.
+--synchronous-replication is accepted as true only with 2 replicas.
 
 The argument takes a full UUID.
 
@@ -819,7 +845,9 @@ Example:
   pgedge starfleet managed database update e5f6a7b8-c9d0-1234-efab-567890123456 \
     --deletion-protection
   pgedge starfleet managed database update e5f6a7b8-c9d0-1234-efab-567890123456 \
-    --deletion-protection=false`,
+    --deletion-protection=false
+  pgedge starfleet managed database update e5f6a7b8-c9d0-1234-efab-567890123456 \
+    --replicas 2`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// Before the client: a name the caller typed too long
@@ -830,6 +858,11 @@ Example:
 					displayName); err != nil {
 					return err
 				}
+			}
+
+			if err := validateReplicaFlags(cmd, replicas, syncRepl,
+				false); err != nil {
+				return err
 			}
 
 			id, err := parseUUIDArg(args[0], "database ID")
@@ -855,6 +888,12 @@ Example:
 			// protection off on every unrelated update.
 			if cmd.Flags().Changed("deletion-protection") {
 				body.DeletionProtection = &deletionProtection
+			}
+			if cmd.Flags().Changed("replicas") {
+				body.Replicas = &replicas
+			}
+			if cmd.Flags().Changed("synchronous-replication") {
+				body.SynchronousReplication = &syncRepl
 			}
 
 			resp, err := client.UpdateManagedDatabaseWithResponse(
@@ -890,6 +929,7 @@ Example:
 		"Comma-separated list of options")
 	f.BoolVar(&deletionProtection, "deletion-protection", false,
 		"Refuse deletion until this is turned off again")
+	bindReplicaFlags(cmd, &replicas, &syncRepl)
 	cli.MarkMutating(cmd)
 
 	return cmd
@@ -1021,13 +1061,31 @@ func printDatabaseDetail(rt *module.Runtime, d *api.ManagedDatabase) error {
 	if err := rt.Output.Print(rows, databaseColumns); err != nil {
 		return err
 	}
-	// display_name has no column in the shared list/get table, so it
-	// is printed as a line rather than an eighth column, keeping
-	// `database list` its width, and only when set: an absent display
-	// name is the common case and a blank label would be noise.
+	// display_name and the replica fields have no column in the shared
+	// list/get table, so they are printed as lines rather than extra
+	// columns, keeping `database list` its width, and only when set: an
+	// absent display name is the common case and a blank label would be
+	// noise.
+	gap := true
+	line := func() {
+		if gap {
+			fmt.Fprintln(rt.Output.Out)
+			gap = false
+		}
+	}
 	if dn, err := d.DisplayName.Get(); err == nil && dn != "" {
-		fmt.Fprintf(rt.Output.Out, "\nDisplay name: %s\n",
+		line()
+		fmt.Fprintf(rt.Output.Out, "Display name: %s\n",
 			output.Sanitize(dn))
+	}
+	if d.Replicas != nil {
+		line()
+		fmt.Fprintf(rt.Output.Out, "Replicas: %d\n", *d.Replicas)
+	}
+	if d.SynchronousReplication != nil {
+		line()
+		fmt.Fprintf(rt.Output.Out, "Synchronous replication: %t\n",
+			*d.SynchronousReplication)
 	}
 	if d.Services != nil && len(*d.Services) > 0 {
 		svcRows := make([]output.Row, 0, len(*d.Services))

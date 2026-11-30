@@ -146,9 +146,9 @@ ones the API treats as secrets.
 | `--token-budget` | No | Default maximum completion tokens across all pipelines. A zero counts as an explicit zero. |
 
 The embedding provider is `openai` or `voyage`, and the completion
-provider is `openai` or `anthropic`. The API checks both names, and a
-value it refuses fails at exit status 1 with an `API error (400)`
-message.
+provider is `openai` or `anthropic`. The CLI checks each name against
+its own side's list, so `--embedding-llm-provider anthropic` is exit
+status 2 before any request.
 
 `--pipeline-config` takes a file holding either a bare array of
 pipelines or an object with a `pipelines` key. The second shape is the
@@ -410,10 +410,11 @@ reach a service on its way out.
 ## PostgREST on managed
 
 The `postgrest` command group exists and its flags are documented,
-but the platform rejects the `postgrest` service type outright. A bare
-`postgrest deploy` is exit status 2 from its own required flags,
-`--db-schemas` and `--db-anon-role`. Supply those and the platform
-answers 400.
+but the platform rejects the `postgrest` service type outright, so
+`postgrest deploy` answers 400. Every deploy flag is optional:
+`--served-schemas` defaults to `public`, and `--cors` with
+`--cors-allowed-origins` opens the API to browser-hosted clients on
+the origins listed.
 
 `postgrest update` does reach the platform. The command resolves
 credentials and reads the database before it checks whether a
@@ -423,10 +424,11 @@ status 5. When the read succeeds, the client-side guard exits at exit
 status 1 and names `deploy`, because no PostgREST service can exist for it to
 update.
 
-A bad flag value is the exception to that ordering. `--db-pool`,
-`--max-rows` and `--jwt-secret` are range-checked before the client is
-built. `postgrest update --db-pool 0` is therefore exit status 2 even
-with no credentials configured.
+A bad flag value is the exception to that ordering.
+`--served-schemas` takes 1 to 16 schema names and
+`--cors-allowed-origins` at most 32 origins, and both are checked
+before the client is built. `postgrest update --served-schemas ""` is
+therefore exit status 2 even with no credentials configured.
 
 ## Next steps
 

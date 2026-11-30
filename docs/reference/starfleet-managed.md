@@ -527,7 +527,9 @@ Create a managed database
 | `--options strings` | No |  | Comma-separated list of options |
 | `--pg-version string` | No |  | Postgres major version to create the database on: 18, 17, 16 (fixed for the life of the database; defaults to the newest supported version) |
 | `--region string` | No |  | Region to provision the database in (e.g. us-east-1); checked against 'region list'; optional while the API publishes only one, and required as soon as it publishes more |
+| `--replicas int` | No |  | Replicas beside the primary, each in its own availability zone (0-2) |
 | `--size string` | Yes |  | Managed size name (e.g. small, large); checked against 'size list' |
+| `--synchronous-replication` | No |  | Make each commit wait for one replica (only with 2 replicas) |
 | `--wait` | No |  | Wait for the task, then for the resource's end status |
 | `--wait-interval int` | No | `5` | Polling interval in seconds when --wait/--follow is set |
 | `--wait-timeout int` | No | `600` | Max seconds to wait when --wait/--follow is set |
@@ -899,8 +901,9 @@ Manage PostgREST on a database (not yet supported)
 
 ```
 pgedge starfleet managed database postgrest deploy <database_id> \
-  --db-schemas public --db-anon-role app_read_only
-pgedge starfleet managed database postgrest update <database_id> --max-rows 500
+  --served-schemas public,api
+pgedge starfleet managed database postgrest update <database_id> \
+  --cors --cors-allowed-origins https://app.example.com
 ```
 
 ##### pgedge starfleet managed database postgrest deploy
@@ -913,16 +916,11 @@ Deploy PostgREST on a database (not yet supported)
 
 | Flag | Required | Default | Description |
 |------|----------|---------|-------------|
-| `--cors-origins string` | No |  | Comma-separated list of allowed CORS origins |
-| `--db-anon-role string` | Yes |  | Postgres role used for unauthenticated requests |
-| `--db-pool int` | No |  | Database connections to keep open (1-30, default 10) |
-| `--db-schemas string` | Yes |  | Comma-separated schemas to expose as REST (e.g. public,api) |
+| `--cors` | No |  | Let browser-hosted clients on other origins call the API; --cors=false turns it off |
+| `--cors-allowed-origins strings` | No |  | Exact origins allowed while CORS is on, as scheme://host[:port], comma-separated (at most 32) |
 | `--dry-run string[="checks"]` | No |  | Run every client-side check, then stop before sending the write and report the request that would have been sent. Checks that read the API do run, so this needs credentials; the server validates nothing until the real write |
 | `--follow` | No |  | Wait as --wait does, streaming the task's step messages |
-| `--jwt-audience string` | No |  | JWT audience claim to require |
-| `--jwt-role-claim-key string` | No |  | JSONPath to the role claim inside the JWT |
-| `--jwt-secret string` | No |  | JWT signing secret (min 32 chars); write-only, never returned |
-| `--max-rows int` | No |  | Maximum rows returned per request (1-10000, default 1000) |
+| `--served-schemas strings` | No |  | Schemas to expose as REST, comma-separated (1-16; the first is served when a request names none; defaults to public) |
 | `--wait` | No |  | Wait for the task, then for the resource's end status |
 | `--wait-interval int` | No | `5` | Polling interval in seconds when --wait/--follow is set |
 | `--wait-timeout int` | No | `600` | Max seconds to wait when --wait/--follow is set |
@@ -930,11 +928,10 @@ Deploy PostgREST on a database (not yet supported)
 **Example:**
 
 ```
+pgedge starfleet managed database postgrest deploy <database_id>
 pgedge starfleet managed database postgrest deploy <database_id> \
-  --db-schemas public --db-anon-role app_read_only
-pgedge starfleet managed database postgrest deploy <database_id> \
-  --db-schemas public,api --db-anon-role app_read_only \
-  --jwt-secret <32-char-minimum-secret>
+  --served-schemas api,public \
+  --cors --cors-allowed-origins https://app.example.com
 ```
 
 ##### pgedge starfleet managed database postgrest update
@@ -947,16 +944,11 @@ Update PostgREST on a database (not yet supported)
 
 | Flag | Required | Default | Description |
 |------|----------|---------|-------------|
-| `--cors-origins string` | No |  | Comma-separated list of allowed CORS origins |
-| `--db-anon-role string` | No |  | Postgres role used for unauthenticated requests |
-| `--db-pool int` | No |  | Database connections to keep open (1-30, default 10) |
-| `--db-schemas string` | No |  | Comma-separated schemas to expose as REST (e.g. public,api) |
+| `--cors` | No |  | Let browser-hosted clients on other origins call the API; --cors=false turns it off |
+| `--cors-allowed-origins strings` | No |  | Exact origins allowed while CORS is on, as scheme://host[:port], comma-separated (at most 32) |
 | `--dry-run string[="checks"]` | No |  | Run every client-side check, then stop before sending the write and report the request that would have been sent. Checks that read the API do run, so this needs credentials; the server validates nothing until the real write |
 | `--follow` | No |  | Wait as --wait does, streaming the task's step messages |
-| `--jwt-audience string` | No |  | JWT audience claim to require |
-| `--jwt-role-claim-key string` | No |  | JSONPath to the role claim inside the JWT |
-| `--jwt-secret string` | No |  | JWT signing secret (min 32 chars); write-only, never returned |
-| `--max-rows int` | No |  | Maximum rows returned per request (1-10000, default 1000) |
+| `--served-schemas strings` | No |  | Schemas to expose as REST, comma-separated (1-16; the first is served when a request names none; defaults to public) |
 | `--wait` | No |  | Wait for the task, then for the resource's end status |
 | `--wait-interval int` | No | `5` | Polling interval in seconds when --wait/--follow is set |
 | `--wait-timeout int` | No | `600` | Max seconds to wait when --wait/--follow is set |
@@ -964,9 +956,10 @@ Update PostgREST on a database (not yet supported)
 **Example:**
 
 ```
-pgedge starfleet managed database postgrest update <database_id> --max-rows 500
 pgedge starfleet managed database postgrest update <database_id> \
-  --db-schemas public,api
+  --served-schemas public,api
+pgedge starfleet managed database postgrest update <database_id> \
+  --cors=false
 ```
 
 #### pgedge starfleet managed database rag
@@ -1243,6 +1236,8 @@ Update a managed database
 | `--display-name string` | No |  | Display name for the database, at most 25 characters |
 | `--dry-run string[="checks"]` | No |  | Run every client-side check, then stop before sending the write and report the request that would have been sent. Checks that read the API do run, so this needs credentials; the server validates nothing until the real write |
 | `--options strings` | No |  | Comma-separated list of options |
+| `--replicas int` | No |  | Replicas beside the primary, each in its own availability zone (0-2) |
+| `--synchronous-replication` | No |  | Make each commit wait for one replica (only with 2 replicas) |
 
 **Example:**
 
@@ -1255,6 +1250,8 @@ pgedge starfleet managed database update e5f6a7b8-c9d0-1234-efab-567890123456 \
   --deletion-protection
 pgedge starfleet managed database update e5f6a7b8-c9d0-1234-efab-567890123456 \
   --deletion-protection=false
+pgedge starfleet managed database update e5f6a7b8-c9d0-1234-efab-567890123456 \
+  --replicas 2
 ```
 
 #### pgedge starfleet managed database wait

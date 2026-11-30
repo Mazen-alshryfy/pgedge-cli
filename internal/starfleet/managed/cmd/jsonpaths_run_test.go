@@ -238,22 +238,15 @@ func TestPostgRESTDeployAppliesEveryFlag(t *testing.T) {
 	rt, out, _ := testsupport.NewRuntime(t, "", "text")
 	err := runAuthed(t, rt, out, url, "database", "postgrest", "deploy",
 		testDatabaseID,
-		"--db-schemas", "public,api",
-		"--db-anon-role", "anon",
-		"--db-pool", "20",
-		"--max-rows", "500",
-		"--cors-origins", "https://example.com",
-		"--jwt-secret", strings.Repeat("s", 32),
-		"--jwt-audience", "aud",
-		"--jwt-role-claim-key", ".role")
+		"--served-schemas", "api,public",
+		"--cors",
+		"--cors-allowed-origins", "https://a.example.com,https://b.example.com")
 	if err != nil {
 		t.Fatalf("postgrest deploy: %v", err)
 	}
 	for _, want := range []string{
-		`"db_schemas":"public,api"`, `"db_anon_role":"anon"`,
-		`"db_pool":20`, `"max_rows":500`,
-		`"cors_origins":"https://example.com"`,
-		`"jwt_audience":"aud"`, `"jwt_role_claim_key":".role"`,
+		`"served_schemas":["api","public"]`,
+		`"cors":{"allowed_origins":["https://a.example.com","https://b.example.com"],"enabled":true}`,
 	} {
 		if !strings.Contains(rec.Body, want) {
 			t.Errorf("body missing %s:\n%s", want, rec.Body)
@@ -265,8 +258,12 @@ func TestPostgRESTDeployAppliesEveryFlag(t *testing.T) {
 // a `<` that should be `<=` is caught.
 func TestPostgRESTDeployAcceptsBoundaryValues(t *testing.T) {
 	for _, extra := range [][]string{
-		{"--db-pool", "1"}, {"--db-pool", "30"},
-		{"--max-rows", "1"}, {"--max-rows", "10000"},
+		{"--served-schemas", "a"},
+		{"--served-schemas", "_" + strings.Repeat("a", 62)},
+		{"--served-schemas", schemaList(16)},
+		{"--cors-allowed-origins", originList(32)},
+		{"--cors-allowed-origins", "https://" + strings.Repeat("a", 247)},
+		{"--cors-allowed-origins", ""},
 	} {
 		t.Run(strings.Join(extra, " "), func(t *testing.T) {
 			rec := &captureRequest{}

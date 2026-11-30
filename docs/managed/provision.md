@@ -28,9 +28,12 @@ life of the database, because the API refuses an update naming
 `pg_version`. Omit `--pg-version` to take the default. An empty value
 is exit status 2, not the default.
 
-`size list` prints NAME, DISPLAY, CPU, MEMORY, STORAGE and STATUS, plus
-PRICE with `--pricing`. Only `active` sizes are worth creating at. The
-size you pick is a floor, because a resize never shrinks.
+`size list` prints NAME, DISPLAY, RANK, CPU, MEMORY, STORAGE,
+CONNECTIONS and STATUS, plus PRICE with `--pricing`, smallest size
+first by RANK. CONNECTIONS is the number of concurrent connections
+included with the size for application roles. Only `active` sizes are
+worth creating at. The size you pick is a floor, because a resize
+only moves to a higher rank.
 
 `region list` prints a single REGION column. `--region` is optional
 while the API publishes exactly one region. The CLI reads the list and
@@ -87,6 +90,13 @@ with the message naming the database on stderr.
 
     Add `--link` to also link the current folder to the new database,
     so `pgedge env pull` can write its `DATABASE_URL` next.
+
+    Add `--replicas 1` or `--replicas 2` for replicas beside the
+    primary, each in its own availability zone. With 2 replicas,
+    synchronous replication is on by default: each commit waits for
+    one replica, so a failover never loses a committed write. Pass
+    `--synchronous-replication=false` to turn it off. The flag is
+    accepted only with `--replicas 2`.
 
 2. Confirm what the create produced:
 
@@ -201,11 +211,18 @@ why it is its own command and not a flag on `update`:
 
     pgedge starfleet managed database resize <db-id> --size large --wait
 
-Resizing is one-way: a database grows and never shrinks, because its
+Resizing is one-way: a database moves only to a size with a higher
+RANK in `size list`, so it grows and never shrinks, because its
 storage cannot. A resize to the same size is refused. On a
 per-vCPU plan, a resize also raises the monthly bill, so the command
 prompts. An unattended caller passes `--force`, or the command exits 2
 saying the operation is destructive.
+
+`database update --replicas` changes the replica count, from 0 to 2.
+Dropping below 2 turns synchronous replication off. Going to 2 turns
+it on unless `--synchronous-replication=false` is passed alongside:
+
+    pgedge starfleet managed database update <db-id> --replicas 2
 
 Deletion protection is a setting on the database, not a flag on
 delete. The API enforces the setting. The setting holds for every

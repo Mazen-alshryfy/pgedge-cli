@@ -29,31 +29,60 @@ func TestManagedClientSideRefusalsExitTwo(t *testing.T) {
 		want string
 	}{
 		{
-			name: "postgrest deploy, --db-pool below range",
+			name: "postgrest deploy, --served-schemas explicitly empty",
 			args: []string{"database", "postgrest", "deploy", usageExitUUID,
-				"--db-schemas", "public", "--db-anon-role", "web_anon",
-				"--db-pool", "0"},
-			want: "--db-pool must be between 1 and 30",
+				"--served-schemas", ""},
+			want: "--served-schemas takes 1 to 16 schemas, got 0",
 		},
 		{
-			name: "postgrest deploy, --max-rows above range",
+			name: "postgrest deploy, --served-schemas bad name",
 			args: []string{"database", "postgrest", "deploy", usageExitUUID,
-				"--db-schemas", "public", "--db-anon-role", "web_anon",
-				"--max-rows", "10001"},
-			want: "--max-rows must be between 1 and 10000",
+				"--served-schemas", "public,My-Schema"},
+			want: `"My-Schema" is not a schema name the API accepts`,
 		},
 		{
-			name: "postgrest deploy, --jwt-secret too short",
+			name: "postgrest deploy, --cors-allowed-origins over 255",
 			args: []string{"database", "postgrest", "deploy", usageExitUUID,
-				"--db-schemas", "public", "--db-anon-role", "web_anon",
-				"--jwt-secret", strings.Repeat("a", 31)},
-			want: "--jwt-secret must be at least 32 characters",
+				"--cors", "--cors-allowed-origins",
+				"https://" + strings.Repeat("a", 248)},
+			want: "an origin is at most 255 characters, got 256",
 		},
 		{
-			name: "postgrest deploy, --db-anon-role explicitly empty",
-			args: []string{"database", "postgrest", "deploy", usageExitUUID,
-				"--db-schemas", "public", "--db-anon-role", ""},
-			want: "--db-anon-role is required to deploy a PostgREST service",
+			name: "database create, --replicas above range",
+			args: []string{"database", "create", "--name", "mydb",
+				"--size", "small", "--replicas", "3"},
+			want: "--replicas must be between 0 and 2, got 3",
+		},
+		{
+			name: "database create, --synchronous-replication without 2",
+			args: []string{"database", "create", "--name", "mydb",
+				"--size", "small", "--replicas", "1",
+				"--synchronous-replication"},
+			want: "--synchronous-replication is accepted only with --replicas 2",
+		},
+		{
+			name: "database update, --synchronous-replication with 1",
+			args: []string{"database", "update", usageExitUUID,
+				"--replicas", "1", "--synchronous-replication"},
+			want: "--synchronous-replication can be turned on only with 2 replicas",
+		},
+		{
+			name: "database update, --replicas below range",
+			args: []string{"database", "update", usageExitUUID,
+				"--replicas", "-1"},
+			want: "--replicas must be between 0 and 2, got -1",
+		},
+		{
+			name: "rag update, --embedding-llm-provider anthropic",
+			args: []string{"database", "rag", "update", usageExitUUID,
+				"--embedding-llm-provider", "anthropic"},
+			want: `unknown --embedding-llm-provider "anthropic"`,
+		},
+		{
+			name: "rag update, --completion-llm-provider voyage",
+			args: []string{"database", "rag", "update", usageExitUUID,
+				"--completion-llm-provider", "voyage"},
+			want: `unknown --completion-llm-provider "voyage"`,
 		},
 	}
 
@@ -85,8 +114,7 @@ func TestManagedClientSideRefusalsExitTwo(t *testing.T) {
 			rt, _, _ := testsupport.NewRuntime(t, "", "text")
 			var out bytes.Buffer
 			err := runManaged(t, rt, &out, "database", "postgrest",
-				"deploy", usageExitUUID, "--db-schemas", "public",
-				"--db-anon-role", "web_anon")
+				"deploy", usageExitUUID, "--served-schemas", "public")
 			if err == nil {
 				t.Fatal("want a credential failure, got nil")
 			}
