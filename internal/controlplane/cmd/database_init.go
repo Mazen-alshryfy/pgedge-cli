@@ -429,7 +429,8 @@ func interviewMCPConfig(
 	}
 	if want {
 		s.config = map[string]string{"llm_enabled": "true"}
-		provider, perr := promptEnum(r, errOut, "LLM provider",
+		provider, perr := promptEnum(r, errOut,
+			"LLM provider (gemini needs Control Plane 1.0)",
 			[]string{"anthropic", "openai", "gemini", "ollama"},
 			"anthropic")
 		if perr != nil {

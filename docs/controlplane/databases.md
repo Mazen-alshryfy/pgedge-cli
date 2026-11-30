@@ -89,7 +89,8 @@ but complete: `locale`, `backup_config`, `restore_config`, `services`,
 
 The Control Plane applies `locale` once, when it creates the database,
 and refuses it alongside `restore_config`. It needs Control Plane 1.0
-or later.
+or later, so `database create` refuses a spec with `locale` when the
+server reports an older version, which would ignore it.
 
 Generate a three-node template and redirect it:
 

@@ -182,8 +182,10 @@ as a commented, doc-linked stub even when not populated —
 locale, database_users, backup_config, restore_config, services,
 postgresql_conf, pg_hba_conf, and per-node overrides on the nodes
 block — so the file doubles as inline reference. The `locale` stub
-stays commented: Control Plane accepts it only on create, never with
-`restore_config`, and only from 1.0.
+stays commented: Control Plane fixes it at create, never with
+`restore_config`, and only from 1.0. `database create` refuses a spec
+with `locale` (exit 2) when the server reports a version below 1.0,
+which would ignore it.
 
 init also tries to detect the target Control Plane's orchestrator —
 the same resolved connection every controlplane verb uses (profile, --base-url,
