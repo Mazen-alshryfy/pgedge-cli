@@ -1,6 +1,7 @@
 ---
 name: pgedge-starfleet
-description: "Use this skill when the user wants to authenticate with
+description: >-
+  Use this skill when the user wants to authenticate with
   pgEdge Starfleet, diagnose a broken Starfleet connection, or manage
   the account itself through the pgedge CLI: API clients, the tenant,
   team invites or team memberships. Triggers on: pgedge starfleet,
@@ -9,7 +10,7 @@ description: "Use this skill when the user wants to authenticate with
   teammate, team membership, or calling a Starfleet API path directly.
   The byoc and managed sub-trees borrow this skill's one connection;
   for clusters, databases and services once authenticated, use the
-  pgedge-byoc or pgedge-managed skill."
+  pgedge-byoc or pgedge-managed skill.
 ---
 
 # pgEdge Starfleet Skill

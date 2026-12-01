@@ -1,6 +1,7 @@
 ---
 name: pgedge-managed
-description: "Use this skill when the user wants to manage pgEdge
+description: >-
+  Use this skill when the user wants to manage pgEdge
   Managed databases, single-master Postgres that pgEdge hosts and
   operates, through the pgedge CLI. Triggers on: pgEdge Managed, pgedge
   starfleet managed, managed database, creating or resizing a hosted
@@ -12,7 +13,7 @@ description: "Use this skill when the user wants to manage pgEdge
   database. There are no clusters or nodes to place a managed database
   on. For databases in your own cloud account use the pgedge-byoc
   skill, for a self-hosted Control Plane use pgedge-controlplane, and
-  for authentication use pgedge-starfleet."
+  for authentication use pgedge-starfleet.
 ---
 
 # pgEdge Managed Skill
