@@ -16,9 +16,12 @@
     "shortDescription": "Manage pgEdge databases",
     "longDescription": "Agent skills for the pgedge CLI. They manage pgEdge Starfleet Managed and BYOC databases, Starfleet accounts, and a self-hosted pgEdge Control Plane by running pgedge commands and reading the CLI's built-in reference. The skills install the CLI when it is missing.",
     "developerName": "pgEdge, Inc.",
-    "category": "Coding",
+    "category": "Developer Tools",
     "capabilities": ["Read", "Write"],
     "websiteURL": "https://www.pgedge.com",
+    "privacyPolicyURL": "https://www.pgedge.com/privacy-policy",
+    "termsOfServiceURL": "https://www.pgedge.com/terms-of-service",
+    "supportURL": "https://www.pgedge.com/support",
     "composerIcon": "./assets/pgedge-icon.png",
     "logo": "./assets/pgedge-icon.png"
   }
