@@ -1,6 +1,7 @@
 ---
 name: pgedge-controlplane
-description: "Use this skill when the user manages a self-hosted pgEdge
+description: >-
+  Use this skill when the user manages a self-hosted pgEdge
   Control Plane through the pgedge CLI: connecting to a Control Plane,
   initializing or joining a cluster, managing hosts, creating or
   updating distributed databases from a spec, backups and restore,
@@ -9,7 +10,7 @@ description: "Use this skill when the user manages a self-hosted pgEdge
   controlplane, controlplane cluster, controlplane database,
   controlplane host, controlplane task, self-hosted pgEdge, cluster
   init, cluster join, switchover, failover. For pgEdge Starfleet
-  databases use the pgedge-byoc or pgedge-managed skill."
+  databases use the pgedge-byoc or pgedge-managed skill.
 ---
 
 # pgEdge Control Plane Skill

@@ -18,13 +18,11 @@ reading the CLI's own reference with `pgedge llms`.
 
 The skills run `pgedge` commands, which call the pgEdge Starfleet API or
 the Control Plane you point the CLI at. When `pgedge` is not installed,
-the skills tell the agent to say so to the user and install it, with
+the skills ask the user first, and on a yes install it with
 `brew install pgEdge/tap/pgedge` where Homebrew is present, or otherwise
-with the install script from this repository:
-
-    curl -fsSL https://raw.githubusercontent.com/pgEdge/pgedge-cli/main/install.sh | sh
-
-The script downloads a release from GitHub and verifies its checksum.
+with `npm install -g @pgedge/cli@beta`. Without either, they send the
+user to the "Installing the CLI" section of the
+[repository README](https://github.com/pgEdge/pgedge-cli).
 
 ## Install
 

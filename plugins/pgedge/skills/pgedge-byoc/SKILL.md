@@ -1,6 +1,7 @@
 ---
 name: pgedge-byoc
-description: "Use this skill when the user wants to manage pgEdge BYOC
+description: >-
+  Use this skill when the user wants to manage pgEdge BYOC
   infrastructure, pgEdge clusters and databases running in the user's
   own cloud account, through the pgedge CLI. Triggers on: pgEdge BYOC,
   pgedge starfleet byoc, creating a cluster, cloud accounts, backup
@@ -9,7 +10,7 @@ description: "Use this skill when the user wants to manage pgEdge BYOC
   cluster, SSH keys, node logs, or restoring a BYOC database. For
   databases pgEdge hosts use the pgedge-managed skill, for a
   self-hosted Control Plane use pgedge-controlplane, and for
-  authentication, team invites or memberships use pgedge-starfleet."
+  authentication, team invites or memberships use pgedge-starfleet.
 ---
 
 # pgEdge BYOC Skill
