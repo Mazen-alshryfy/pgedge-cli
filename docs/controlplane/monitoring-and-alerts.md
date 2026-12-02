@@ -35,7 +35,7 @@ Every read below prompts for nothing and writes nothing:
 | `pgedge controlplane database list` | Every database with its `state`. |
 | `pgedge controlplane database get` | One database: its `state`, and for each instance its `state`, its Postgres role, the state reported by Patroni (the process manager inside each instance), and the status of the Spock subscription it consumes. |
 | `pgedge controlplane database instance list` | Every instance in the cluster, or one database's with `--database`, with the same per-instance fields `database get` shows, as a flat list. |
-| `pgedge controlplane host list` | Every host with its `state` and the health of its Docker daemon and etcd store. |
+| `pgedge controlplane host list` | Every host with its `state` and the health of its etcd store, plus its Docker daemon on Docker Swarm. |
 | `pgedge controlplane task list` | Tasks newest first with their `status`, and on a failed task the `error` text. |
 | `pgedge controlplane doctor` | The Control Plane connection, at exit 0 whatever it finds, so a script reads its fields under `-o json` rather than its status. |
 | `pgedge inspect` | One read-only analysis inside a Postgres server the machine can reach, given a connection string. |
@@ -196,8 +196,8 @@ instance's connection string, and the
 ## Host state
 
 `host list -o json` wraps its rows in a `hosts` key, and each host
-carries `status.state` alongside a per-component health for its
-Docker daemon and its etcd store. The following script fails when any
+carries `status.state` alongside a per-component health for its etcd
+store, plus its Docker daemon on Docker Swarm. The following script fails when any
 host is not healthy:
 
     #!/bin/sh

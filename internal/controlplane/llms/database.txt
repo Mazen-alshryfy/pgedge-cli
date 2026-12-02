@@ -143,7 +143,8 @@ Those sections report runtime health, not provisioning failures:
 - They are **runtime health**, written by the Control Plane's instance
   monitor when it cannot reach Patroni or open a database connection.
   A stopped instance reports e.g. `instance stopped: no postgres
-  container found`.
+  container found` on Docker Swarm; on systemd it reads `unknown` with
+  a `connection refused` error from Patroni.
 - A **provisioning** failure records no reason on any instance. A
   spec that fails during planning never creates an instance at all,
   so `database get` shows a `failed` database with no instances in
@@ -272,7 +273,10 @@ for postgrest, `pgedge-postgres-mcp` for mcp, `pgedge-rag-server2` for
 rag. A missing package fails `database create`/`update` with
 `service '<type>' is not installed on host '<host>'`; install the
 package on that host and retry. An mcp knowledgebase file must be
-readable by the `pgedge` user.
+readable by the `pgedge` user. Each service also needs a `port` on
+systemd (`port: 0` assigns one); without it the server rejects the
+spec with `port is required for host <host>, which uses the systemd
+orchestrator`.
 
 It then offers a guided restore_config section: opt in to create the
 database by restoring an existing backup, then supply the repository
@@ -482,7 +486,9 @@ Upgrade a database to a new image
 Apply a minor-version upgrade, moving the database to the container
 image given by --image (a newer build in the same Postgres/Spock major
 bucket). Restarts the database; prompts for confirmation (use --force
-to skip).
+to skip). Docker Swarm only: a systemd Control Plane rejects it with a
+400 telling you to upgrade the Postgres package on each host with the
+OS package manager.
 
 **Example:**
 

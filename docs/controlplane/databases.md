@@ -127,11 +127,9 @@ only YAML.
 `create` and `update` run the other half of that check. When a spec
 leaves a port unset on a node that targets a systemd host, they warn on
 `stderr` and send the spec anyway, because the rule is the server's to
-enforce. Set the ports on each node. The Control Plane folds a
-top-level pair into every node that leaves them unset, which collides
-the moment two nodes share a host. The warning advises the top-level
-form, so follow the per-node form here in place of the remedy the
-warning prints.
+enforce. Set a distinct `port` and `patroni_port` on each node. The
+Control Plane folds a top-level pair into every node that leaves them
+unset, which collides the moment two nodes share a host.
 
 ## Running the Interview
 
@@ -218,6 +216,11 @@ is not installed on host 'host-1'`. Install the package on that host
 and run the command again. An mcp knowledgebase file must also be
 readable by the `pgedge` user.
 
+On systemd, each service also needs a `port`. Set `port: 0` to have the
+Control Plane assign one. Without it, `database create` and `database
+update` fail with `port is required for host <host>, which uses the
+systemd orchestrator`.
+
 ## Creating a Database
 
 `database create` takes a spec with `-f`, and returns as soon as the
@@ -294,7 +297,9 @@ removes and asks you to confirm. Off a terminal, the command exits with
 status 2 unless you pass `--force`.
 
 `database upgrade` moves the database to a new container image, which
-is how a minor-version upgrade lands. The target must be a newer build
+is how a minor-version upgrade lands on Docker Swarm. A systemd Control
+Plane refuses it: upgrade the Postgres package on each host with the
+operating system's package manager instead. The target must be a newer build
 in the same Postgres and Spock major bucket. The upgrade restarts the
 database, so it prompts:
 

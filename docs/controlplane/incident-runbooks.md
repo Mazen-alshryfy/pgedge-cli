@@ -415,8 +415,9 @@ created on another is the copy in flight rather than a fault.
 
     The STATE column reads one of `healthy`, `unreachable`,
     `degraded` and `unknown`. `pgedge controlplane host get
-    <host-id> -o json` adds the health of the host's Docker daemon
-    and its etcd store under `status`, each with its own error text.
+    <host-id> -o json` adds the health of the host's etcd store,
+    plus its Docker daemon on Docker Swarm, under `status`, each with
+    its own error text.
 
 2. Find the instances on that host:
 
