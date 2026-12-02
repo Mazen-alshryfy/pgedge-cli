@@ -200,6 +200,24 @@ A Control Plane 0.10 server rejects what 1.0 added:
 - the `gemini` provider value.
 - rag's `rerank` and `allow_include_sources` keys.
 
+### Services on systemd Hosts
+
+A Control Plane 1.0 server on the systemd orchestrator runs services
+from packages installed on the host. Install the service's package on
+every host listed in its `host_ids`:
+
+| Service | Package |
+|---|---|
+| postgrest | `pgedge-postgrest` |
+| mcp | `pgedge-postgres-mcp` |
+| rag | `pgedge-rag-server2` |
+
+When a package is missing, `database create` and `database update`
+fail and name the service and host, for example `service 'postgrest'
+is not installed on host 'host-1'`. Install the package on that host
+and run the command again. An mcp knowledgebase file must also be
+readable by the `pgedge` user.
+
 ## Creating a Database
 
 `database create` takes a spec with `-f`, and returns as soon as the

@@ -266,6 +266,14 @@ added: mcp's `gemini_api_key`, `audit_trace_enabled` and
 `audit_trace_metadata_only`, the `gemini` provider value, and rag's
 `rerank` and `allow_include_sources`.
 
+On a systemd Control Plane (1.0 or later), every host in a service's
+`host_ids` needs that service's package installed: `pgedge-postgrest`
+for postgrest, `pgedge-postgres-mcp` for mcp, `pgedge-rag-server2` for
+rag. A missing package fails `database create`/`update` with
+`service '<type>' is not installed on host '<host>'`; install the
+package on that host and retry. An mcp knowledgebase file must be
+readable by the `pgedge` user.
+
 It then offers a guided restore_config section: opt in to create the
 database by restoring an existing backup, then supply the repository
 type (s3, gcs, azure, posix, or cifs) and its fields, the source
