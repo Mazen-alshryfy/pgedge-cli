@@ -334,8 +334,9 @@ var stderrComposedMessages = map[string]struct {
 // resolution line, and database get --failure's no-failure sentences.
 // 253 -> 250: managed database and branch logs share one record loop.
 // 250 -> 251: env pull says when it restricted an existing file.
+// 251 -> 255: the update notice and its --debug failure line.
 const (
-	stderrArgSites      = 251
+	stderrArgSites      = 255
 	stderrComposedSites = 23
 )
 

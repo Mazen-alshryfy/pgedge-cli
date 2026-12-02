@@ -60,6 +60,9 @@ answers. The CLI also reads a singular `base_url`.
 the [output guide](output-and-paging.md) for what the three formats
 render.
 
+`update_notice: false`, at the top level, turns off the once-a-day
+new-release notice the [updating guide](updating.md) describes.
+
 Commands that write the config edit it in place rather than
 regenerating it, so they preserve comments, key order, indentation
 and any key the running version does not recognize. It is safe to
@@ -118,6 +121,7 @@ credential, and none supplies an API URL or a profile.
 | `COBRA_ACTIVE_HELP` | The global spelling of `PGEDGE_ACTIVE_HELP`, and inert for the same reason. |
 | `BASH_COMP_DEBUG_FILE` | Names a file the emitted completion scripts write debug output to. Present in all four shells' scripts. |
 | `TMPDIR` | Chooses where `self update` stages a downloaded release before verifying and swapping it. |
+| `CI` | Silences the new-release notice when set to anything but a false value. |
 
 Nothing in this CLI mentions the proxy trio. Go's default HTTP
 transport reads all three,

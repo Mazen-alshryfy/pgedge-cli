@@ -87,3 +87,18 @@ The report renders as a `COMPONENT PREVIOUS NEW` table: a `pgedge`
 row for the launcher, then one row per built-in module (`starfleet`,
 `controlplane`). `-o json`/`-o yaml` carry the same data as `previous`,
 `new` and a `modules` array of `{name, previous, new}`.
+
+**New-release notice.** Once a day, a command run in a terminal
+checks for a newer release alongside the command. When one exists,
+two lines on stderr name it and the upgrade command for this install:
+`brew upgrade pgedge`, `npm install -g @pgedge/cli@beta` or `pgedge
+self update`. The check never changes stdout or the exit status, and
+a failed check prints nothing, or an `update check:` line under
+`--debug`.
+
+It is skipped when stderr is not a terminal, when `CI` is set to any
+value but a false one, under `-o json` or `-o yaml`, and for `self`,
+`completion`, `llms`, `version` and `doctor`. To turn it off, set
+`update_notice: false` at the top level of
+`~/.pgedge/cli/config.yaml`. The last check time is kept in
+`~/.pgedge/cli/cache/update-check.json`.

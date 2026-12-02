@@ -77,6 +77,11 @@ func run() int {
 	ranRunE := false
 	markRan(root, &ranRunE)
 
+	// Deferred so it prints after the command's own output, error
+	// included, on every return path; it touches only stderr.
+	notice := cli.AttachUpdateNotice(root, rt, nil)
+	defer notice.Finish()
+
 	executed, err := root.ExecuteC()
 
 	// cobra returns nil on --help before validating arguments, so a

@@ -138,7 +138,7 @@ func TestEnvIsolationCoversProductionReads(t *testing.T) {
 // tautological — it would keep passing even if ClearEnv cleared the
 // wrong names, so long as clearedEnv() agreed with itself.
 func TestClearEnvActuallyClears(t *testing.T) {
-	names := []string{"NO_COLOR", "PGEDGE_CLIENT_ID",
+	names := []string{"CI", "NO_COLOR", "PGEDGE_CLIENT_ID",
 		"PGEDGE_CLIENT_SECRET", "SHELL", "XDG_CONFIG_HOME"}
 	for _, name := range names {
 		t.Setenv(name, "leaked-"+name)
