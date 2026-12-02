@@ -236,6 +236,8 @@ func TestUpdateNoticeSilencedWithoutFetching(t *testing.T) {
 func TestUpdateNoticeControls(t *testing.T) {
 	for _, r := range []noticeRun{
 		{ci: "false"},
+		{ci: "0"},
+		{ci: "No"},
 		{config: "update_notice: true\n"},
 	} {
 		r.version, r.args, r.tty = "0.6.0", []string{"noop"}, true

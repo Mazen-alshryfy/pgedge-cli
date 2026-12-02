@@ -123,14 +123,15 @@ func updateNoticeSkipped(cmd *cobra.Command) bool {
 	return false
 }
 
-// inCI treats CI as set unless it is empty or parses as false.
+// inCI treats CI as set unless it is empty or a false value.
 func inCI() bool {
-	v := os.Getenv("CI")
-	if v == "" {
+	switch v := strings.ToLower(os.Getenv("CI")); v {
+	case "", "no", "off":
 		return false
+	default:
+		b, err := strconv.ParseBool(v)
+		return err != nil || b
 	}
-	b, err := strconv.ParseBool(v)
-	return err != nil || b
 }
 
 func (n *UpdateNotice) start(cmd *cobra.Command) {
