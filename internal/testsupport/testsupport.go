@@ -49,8 +49,10 @@ import (
 // NO_COLOR by internal/cli's colour setup and `starfleet doctor`'s
 // report; XDG_CONFIG_HOME by `completion`'s fish path
 // (completionScriptPath) and resolvePwshProfile's fallback, where a
-// stray value would put those paths outside the temp HOME.
+// stray value would put those paths outside the temp HOME. CI silences
+// the update notice, and CI runners export it.
 var hostEnv = []string{
+	"CI",
 	"NO_COLOR",
 	"PGEDGE_CLIENT_ID",
 	"PGEDGE_CLIENT_SECRET",

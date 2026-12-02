@@ -22,6 +22,10 @@ const (
 	// both rungs together; doctor prints a row and moves on.
 	DoctorCheckTimeout = 5 * time.Second
 
+	// NoticeCheckTimeout bounds the passive new-release check every
+	// interactive command starts; past it the notice is dropped.
+	NoticeCheckTimeout = 1 * time.Second
+
 	// ProbeTimeout bounds the post-swap `pgedge version -o json` exec.
 	ProbeTimeout = 30 * time.Second
 )

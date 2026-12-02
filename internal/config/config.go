@@ -92,8 +92,16 @@ type Config struct {
 	CurrentProfile string             `yaml:"current_profile,omitempty"`
 	Profiles       map[string]Profile `yaml:"profiles,omitempty"`
 	Output         OutputPrefs        `yaml:"output,omitempty"`
+	// UpdateNotice is a pointer so an absent key reads as on.
+	UpdateNotice *bool `yaml:"update_notice,omitempty"`
 
 	path string
+}
+
+// UpdateNoticeEnabled reports whether the passive new-release notice
+// may print; only an explicit update_notice: false turns it off.
+func (c *Config) UpdateNoticeEnabled() bool {
+	return c == nil || c.UpdateNotice == nil || *c.UpdateNotice
 }
 
 // pathErrorf wraps a filesystem error under the "config: " prefix,
