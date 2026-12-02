@@ -286,6 +286,9 @@ paths; `XDG_CONFIG_HOME` is honored only by completion's fish path
 (and PowerShell's profile fallback); and `SHELL` drives completion's
 shell autodetect and the shell row in `doctor`.
 
+`CI`, set to any value but a false one, silences the new-release
+notice on stderr; `pgedge llms self` covers the notice.
+
 ## Exit Codes
 
 One number, one meaning, across every module. This table is the whole

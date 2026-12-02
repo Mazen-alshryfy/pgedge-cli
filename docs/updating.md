@@ -32,6 +32,36 @@ Three flags change what happens:
 version" row, so a routine health check also tells you when you are
 behind.
 
+## The new-release notice
+
+You do not have to remember to check. Once a day, a command you run
+in a terminal also checks for a newer release, and when one exists it
+prints two lines on `stderr` after the command's own output:
+
+    A new release of pgedge is available: 0.6.0 -> 0.7.0
+    To upgrade, run: pgedge self update
+
+The upgrade command matches how you installed the CLI: `brew upgrade
+pgedge` for Homebrew, `npm install -g @pgedge/cli@beta` for npm, and
+`pgedge self update` otherwise. The check runs alongside the command
+under a short deadline. It never changes the command's `stdout` or
+exit code, and a check that fails prints nothing.
+
+The notice stays quiet in these cases:
+
+- `stderr` is not a terminal, as in a pipe or a script.
+- The `CI` environment variable is set to anything but a false value.
+- The output format is `json` or `yaml`.
+- The command is `self`, `completion`, `llms`, `version` or `doctor`.
+
+To turn it off, add this line at the top level of
+`~/.pgedge/cli/config.yaml`:
+
+    update_notice: false
+
+The time of the last check is kept in
+`~/.pgedge/cli/cache/update-check.json`.
+
 ## Where releases come from
 
 Releases are fetched through a two-rung ladder: the unauthenticated
