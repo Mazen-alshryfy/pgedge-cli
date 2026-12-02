@@ -45,11 +45,14 @@ The upgrade command matches how you installed the CLI: `brew upgrade
 pgedge` for Homebrew, `npm install -g @pgedge/cli@beta` for npm, and
 `pgedge self update` otherwise. The check runs alongside the command
 under a short deadline. It never changes the command's `stdout` or
-exit code, and a check that fails prints nothing.
+exit code. A check that fails prints nothing, except under `--debug`,
+which adds an `update check:` line on `stderr` naming the error.
 
 The notice stays quiet in these cases:
 
-- `stderr` is not a terminal, as in a pipe or a script.
+- `stderr` is not a terminal. Piping `stdout` alone leaves `stderr` on
+  the terminal, so the notice still prints; redirect `stderr` as well
+  to silence it.
 - The `CI` environment variable is set to anything but a false value.
 - The output format is `json` or `yaml`.
 - The command is `self`, `completion`, `llms`, `version` or `doctor`.
