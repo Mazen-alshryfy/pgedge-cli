@@ -422,7 +422,7 @@ func TestRunInterviewServicesMCPDeclinedLLM(t *testing.T) {
 // TestRunInterviewServicesMCPProviders is table-driven over the four
 // llm_provider choices CP allows, asserting each resolves to the
 // PROVIDER-SPECIFIC credential key CP requires
-// (mcp_service_config.go:174-203 @ v1.0.0-rc.1) rather than a generic
+// (mcp_service_config.go:174-203 @ v1.0.0) rather than a generic
 // llm_api_key, and that llm_enabled/llm_provider/llm_model all land in
 // the decoded config.
 func TestRunInterviewServicesMCPProviders(t *testing.T) {

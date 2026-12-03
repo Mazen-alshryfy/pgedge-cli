@@ -26,7 +26,7 @@ To run a server, see "Getting a Control Plane" below.
 Every connection requires TLS 1.3. A "protocol version" handshake
 error means whatever terminates TLS for the Control Plane is too old.
 
-This CLI supports Control Plane >= 0.10.0. Below that, `controlplane
+This CLI supports Control Plane >= 1.0.0. Below that, `controlplane
 doctor`'s Reachable row is a `warning`, and `controlplane version` and
 a multi-`--base-url` failover print the warning to stderr.
 

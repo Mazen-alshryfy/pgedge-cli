@@ -90,10 +90,11 @@ func TestDoctorFloorWarning(t *testing.T) {
 		version  string
 		wantWarn bool
 	}{
-		{name: "below floor patch", version: "v0.9.1", wantWarn: true},
-		{name: "below floor minor", version: "v0.8.0", wantWarn: true},
-		{name: "at floor", version: "v0.10.0", wantWarn: false},
-		{name: "above floor", version: "v0.11.0", wantWarn: false},
+		{name: "below floor patch", version: "v0.11.3", wantWarn: true},
+		{name: "below floor minor", version: "v0.11.0", wantWarn: true},
+		{name: "at floor", version: "v1.0.0", wantWarn: false},
+		{name: "release candidate of floor", version: "v1.0.0-rc.1", wantWarn: false},
+		{name: "above floor", version: "v1.1.0", wantWarn: false},
 		{name: "unparseable dev version", version: "dev", wantWarn: false},
 	}
 	for _, tc := range tests {
@@ -146,7 +147,7 @@ func TestDoctorFloorWarning(t *testing.T) {
 
 	t.Run("at floor JSON warning field is empty", func(t *testing.T) {
 		rt, out, _ := newTestRuntime(t, "", "json")
-		url := newServer(t, jsonHandler(200, versionBodyFor("v0.10.0")))
+		url := newServer(t, jsonHandler(200, versionBodyFor("v1.0.0")))
 		if err := runControlplane(t, rt, out, url, "doctor"); err != nil {
 			t.Fatalf("doctor json: %v", err)
 		}

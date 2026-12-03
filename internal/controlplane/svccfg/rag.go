@@ -2,7 +2,7 @@ package svccfg
 
 // RAGPipelineLLMConfig mirrors control-plane
 // server/internal/database/rag_service_config.go:31-36
-// (RAGPipelineLLMConfig) at v1.0.0-rc.1: the shape of both a pipeline's
+// (RAGPipelineLLMConfig) at v1.0.0: the shape of both a pipeline's
 // embedding_llm and its rag_llm, whose provider enums differ (see the
 // "provider" entry in ragKeys).
 type RAGPipelineLLMConfig struct {
@@ -14,7 +14,7 @@ type RAGPipelineLLMConfig struct {
 
 // RAGPipelineTable mirrors control-plane
 // server/internal/database/rag_service_config.go:39-44
-// (RAGPipelineTable) at v1.0.0-rc.1.
+// (RAGPipelineTable) at v1.0.0.
 type RAGPipelineTable struct {
 	Table        string  `json:"table"`
 	TextColumn   string  `json:"text_column"`
@@ -24,7 +24,7 @@ type RAGPipelineTable struct {
 
 // RAGPipelineSearch mirrors control-plane
 // server/internal/database/rag_service_config.go:47-50
-// (RAGPipelineSearch) at v1.0.0-rc.1.
+// (RAGPipelineSearch) at v1.0.0.
 type RAGPipelineSearch struct {
 	HybridEnabled *bool    `json:"hybrid_enabled,omitempty"`
 	VectorWeight  *float64 `json:"vector_weight,omitempty"`
@@ -32,8 +32,7 @@ type RAGPipelineSearch struct {
 
 // RAGRerankConfig mirrors control-plane
 // server/internal/database/rag_service_config.go:58-63
-// (RAGRerankConfig) at v1.0.0-rc.1: an optional reranking stage, new
-// since v0.10.0.
+// (RAGRerankConfig) at v1.0.0: an optional reranking stage.
 type RAGRerankConfig struct {
 	Provider string  `json:"provider"`
 	Model    string  `json:"model"`
@@ -43,8 +42,7 @@ type RAGRerankConfig struct {
 
 // RAGPipeline mirrors control-plane
 // server/internal/database/rag_service_config.go:66-82
-// (RAGPipeline) at v1.0.0-rc.1. rerank and allow_include_sources are
-// new since v0.10.0, whose closed decoder rejects them.
+// (RAGPipeline) at v1.0.0.
 type RAGPipeline struct {
 	Name         string               `json:"name"`
 	Description  *string              `json:"description,omitempty"`
@@ -62,7 +60,7 @@ type RAGPipeline struct {
 
 // RAGDefaults mirrors control-plane
 // server/internal/database/rag_service_config.go:85-88
-// (RAGDefaults) at v1.0.0-rc.1.
+// (RAGDefaults) at v1.0.0.
 type RAGDefaults struct {
 	TokenBudget *int `json:"token_budget,omitempty"`
 	TopN        *int `json:"top_n,omitempty"`
@@ -70,7 +68,7 @@ type RAGDefaults struct {
 
 // RAGConfig mirrors control-plane
 // server/internal/database/rag_service_config.go:92-95
-// (RAGServiceConfig) at v1.0.0-rc.1 (openapi/SOURCE CP_TAG). CP decodes
+// (RAGServiceConfig) at v1.0.0 (openapi/SOURCE CP_TAG). CP decodes
 // it with json.Decoder.DisallowUnknownFields at every nesting level
 // (rag_service_config.go:140-145), so every struct in this tree is
 // closed: `pipelines` and `defaults` are the only top-level keys

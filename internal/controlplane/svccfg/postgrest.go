@@ -2,7 +2,7 @@ package svccfg
 
 // PostgRESTConfig mirrors control-plane
 // server/internal/database/postgrest_service_config.go:14-23
-// (PostgRESTServiceConfig) at v1.0.0-rc.1 (openapi/SOURCE CP_TAG).
+// (PostgRESTServiceConfig) at v1.0.0 (openapi/SOURCE CP_TAG).
 // DBAnonRole is the only required key (:58-59) — config: {} is
 // therefore also a guaranteed 400 for postgrest, like rag.
 type PostgRESTConfig struct {
@@ -18,7 +18,7 @@ type PostgRESTConfig struct {
 
 // postgrestKeys mirrors postgrestKnownKeys
 // (server/internal/database/postgrest_service_config.go:25-34) at
-// v1.0.0-rc.1, 8 flat keys — no nesting, unlike rag.
+// v1.0.0, 8 flat keys — no nesting, unlike rag.
 var postgrestKeys = []KeyMeta{
 	{Name: "db_anon_role", Required: true,
 		Doc: "required, non-empty; the only required postgrest key"},

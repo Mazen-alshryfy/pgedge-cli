@@ -82,15 +82,14 @@
 # and svccfg are read from (svccfg.KeysFloor).
 #
 CP_REPO=https://github.com/pgEdge/control-plane
-CP_TAG=v1.0.0-rc.1
-CP_FLOOR=0.10.0
+CP_TAG=v1.0.0
+CP_FLOOR=1.0.0
 CP_SPECPATH=api/apiv1/gen/http/openapi3.json
 #
 # Vendor from RELEASED TAGS ONLY. The CLI supports Control Plane
-# >= 0.10.0 (decision 2026-08-05); a dev snapshot's info.version
+# >= 1.0.0 (decision 2026-12-03); a dev snapshot's info.version
 # lies about what routes it carries — the previous copy claimed
-# v0.9.0 while carrying post-v0.9.0 routes. Exception: v1.0.0-rc.1
-# is a release candidate, vendored by product decision (2026-11-30).
+# v0.9.0 while carrying post-v0.9.0 routes.
 #
 # Re-vendor:
 #   Step 0: internal/controlplane/svccfg is a hand-written mirror of

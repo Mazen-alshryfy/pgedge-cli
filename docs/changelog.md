@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `controlplane` supports Control Plane 1.0.0 and later. `doctor`,
+  `version` and a multi-URL failover warn about an older server.
 - `starfleet invite create --email <addr>` creates an invite with a
   browser sign-in. The table omits the invite's token and accept URL;
   `-o json` and `-o yaml` print them. An API client still exits 5.

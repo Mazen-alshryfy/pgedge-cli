@@ -12,7 +12,7 @@
 # a future tag bump retags the fixture instead of producing a
 # misleading "git show <tag> failed" that points at the CP checkout.
 # The BASELINE fixture's key sets are
-# copied verbatim from the real CP source at v1.0.0-rc.1 (CP_TAG), so
+# copied verbatim from the real CP source at v1.0.0 (CP_TAG), so
 # the baseline run doubles as a live check that
 # internal/controlplane/svccfg has not drifted — the same
 # assertion `make vendor-spec`'s CP re-vendor recipe now runs by hand.
@@ -72,7 +72,7 @@ git -C "$CP_FIXTURE" init -q
 git -C "$CP_FIXTURE" config user.email test@example.com
 git -C "$CP_FIXTURE" config user.name "cp-service-keys test"
 
-# MCP_KEYS is CP's mcpKnownKeys set at v1.0.0-rc.1, copied verbatim
+# MCP_KEYS is CP's mcpKnownKeys set at v1.0.0, copied verbatim
 # (30 keys). write_fixture renders it back out as a Go map literal so a
 # single key can be added or removed per test case.
 MCP_KEYS="llm_enabled llm_provider llm_model anthropic_api_key

@@ -31,7 +31,7 @@ handshake error naming a protocol version means the component that
 terminates TLS for the Control Plane is out of date. Upgrade that
 component.
 
-This CLI supports Control Plane 0.10.0 and later. Against an older
+This CLI supports Control Plane 1.0.0 and later. Against an older
 server, `controlplane doctor` turns its Reachable row to `warning` and
 names both versions. `controlplane version` prints the same warning
 once on `stderr`. The CLI reports a version string it cannot parse,
@@ -88,9 +88,7 @@ but complete: `locale`, `backup_config`, `restore_config`, `services`,
 `nodes` block. The file doubles as inline reference.
 
 The Control Plane applies `locale` once, when it creates the database,
-and refuses it alongside `restore_config`. It needs Control Plane 1.0
-or later, so `database create` refuses a spec with `locale` when the
-server reports an older version, which would ignore it.
+and refuses it alongside `restore_config`.
 
 Generate a three-node template and redirect it:
 
@@ -173,7 +171,7 @@ follows from that answer, as `anthropic_api_key`, `openai_api_key`,
 
 A spec's `services` block carries one entry per service, and each
 service type has its own `config` shape. The CLI mirrors the Control
-Plane's key sets as of 1.0.0-rc.1. `database init`'s example for each
+Plane's key sets as of 1.0.0. `database init`'s example for each
 type therefore names only keys the Control Plane knows. The following
 table describes the three shapes:
 
@@ -194,16 +192,9 @@ Three rules sit behind that table:
 - rag's tree is closed at every level. A key nested three deep inside a
   pipeline is rejected exactly as a bad top-level key is.
 
-A Control Plane 0.10 server rejects what 1.0 added:
-
-- mcp's `gemini_api_key`, `audit_trace_enabled` and
-  `audit_trace_metadata_only` keys.
-- the `gemini` provider value.
-- rag's `rerank` and `allow_include_sources` keys.
-
 ### Services on systemd Hosts
 
-A Control Plane 1.0 server on the systemd orchestrator runs services
+A Control Plane on the systemd orchestrator runs services
 from packages installed on the host. Install the service's package on
 every host listed in its `host_ids`:
 

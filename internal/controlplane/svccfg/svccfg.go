@@ -46,7 +46,7 @@ package svccfg
 // TestServiceConfigKeysFloorMatchesSourceTag (internal/clitest)
 // enforces. It can sit above cpcmd.SupportFloor, so a key may be one an
 // older supported server rejects; that key's Doc says so.
-const KeysFloor = "1.0.0-rc.1"
+const KeysFloor = "1.0.0"
 
 // KeyMeta describes one service config key as CP validates it. Name is
 // the exact wire key (the json tag, lowercase, snake_case). Required

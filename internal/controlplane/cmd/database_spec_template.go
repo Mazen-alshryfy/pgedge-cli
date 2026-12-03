@@ -45,11 +45,11 @@ type serviceValue struct {
 	// secretKey is the credential key for the chosen llm_provider
 	// (anthropic_api_key, openai_api_key, gemini_api_key or ollama_url;
 	// "" => none). CP requires exactly that one once llm_enabled is true
-	// (mcp_service_config.go:174-203 @ v1.0.0-rc.1).
+	// (mcp_service_config.go:174-203 @ v1.0.0).
 	secretKey string
 	// initToken emits init_token: CHANGE-ME. It is independent of
 	// llm_enabled: CP's bootstrap-only field, accepted on create and
-	// rejected on update (mcp_service_config.go:125-133 @ v1.0.0-rc.1).
+	// rejected on update (mcp_service_config.go:125-133 @ v1.0.0).
 	initToken bool
 }
 
@@ -248,12 +248,10 @@ func writeIdentity(b *strings.Builder, v specValues) {
 	}
 }
 
-// writeLocale emits the locale stub. Control Plane 0.10.0 has no
-// locale field, so it stays commented.
+// writeLocale emits the locale stub.
 func writeLocale(b *strings.Builder) {
 	b.WriteString(`# locale: set at create and fixed afterwards; not allowed with
-#   restore_config. Needs Control Plane 1.0 or later. See
-#   DatabaseSpec.locale.
+#   restore_config. See DatabaseSpec.locale.
 #   provider: icu        # libc|icu|builtin; builtin needs Postgres 17+
 #   icu_locale: de-DE    # required with icu, and only valid with it
 #   locale: C.UTF-8      # default for lc_collate/lc_ctype; builtin needs it
@@ -747,7 +745,6 @@ func renderServiceConfigValue(v string) string {
 // stay within 73 columns so the 6-column prefix keeps output inside 79.
 var serviceConfigGuidance = map[string]string{
 	"mcp": `# config: {} is valid for mcp -- every key below is optional.
-# gemini and audit_trace_* need Control Plane 1.0 or later.
 config:
   llm_enabled: true             # gates the whole LLM block below
   # --- only when llm_enabled: true ---
@@ -778,7 +775,6 @@ config:
   audit_trace_metadata_only: true # no query text or rows; default true
 `,
 	"rag": `# config: {} is a guaranteed 400 for rag -- pipelines is REQUIRED.
-# gemini, rerank and allow_include_sources need Control Plane 1.0+.
 config:
   pipelines:                    # REQUIRED, >= 1
     - name: docs                # ^[a-z0-9_][a-z0-9_-]*$, <= 63, unique

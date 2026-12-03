@@ -415,7 +415,7 @@ func interviewServices(
 //     from CP's four, and requires a model: CP rejects
 //     llm_provider/llm_model unless llm_enabled is true and requires
 //     both once it is (mcp_service_config.go:223-230,:174-203 @
-//     v1.0.0-rc.1).
+//     v1.0.0).
 //   - The provider key or URL, a secret, is never asked; secretKey
 //     names the one CP requires for the chosen provider.
 //   - init_token is asked regardless, since it is independent of
@@ -431,7 +431,7 @@ func interviewMCPConfig(
 	if want {
 		s.config = map[string]string{"llm_enabled": "true"}
 		provider, perr := promptEnum(r, errOut,
-			"LLM provider (gemini needs Control Plane 1.0)",
+			"LLM provider",
 			[]string{"anthropic", "openai", "gemini", "ollama"},
 			"anthropic")
 		if perr != nil {
