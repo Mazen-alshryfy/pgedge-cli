@@ -118,8 +118,12 @@ in `-o json`/`-o yaml` only, which emit the full raw object.
 renders an **Available upgrades** table (IMAGE, PG, SPOCK) of the
 newer images in the same Postgres and Spock major; the IMAGE value is
 what `database upgrade --image` takes. Asked and none: a sentence on
-stderr and no table. Without the flag the field is not requested and
-no section appears.
+stderr and no table. Asked and the response carries no
+`available_upgrades` field at all, as on a systemd Control Plane,
+where minor upgrades come from the host's package manager: a
+different sentence on stderr saying the Control Plane returned no
+upgrade information, and no table. Both exit 0. Without the flag the
+field is not requested and no section appears.
 
 `--failure` answers "why did this database fail" without a task ID.
 It reads the database and its latest task. When that task failed, it
