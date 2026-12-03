@@ -99,8 +99,8 @@ inside the task. Like switchover, it always prompts.
 
 ## Starting, Stopping and Restarting an Instance
 
-The instance commands act on the per-host Postgres container behind
-one node. The node's replication role stays as it is. The following
+The instance commands act on the Postgres instance behind one node: a
+container on Docker Swarm, a systemd service on systemd. The node's replication role stays as it is. The following
 table shows what each command does and how it treats confirmation:
 
 | Command | What it does | Prompts | Other flags |

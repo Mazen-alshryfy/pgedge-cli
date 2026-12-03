@@ -120,19 +120,19 @@ port. A swarm template sets no service port.
 
 When detection is inconclusive, `init` falls back to a generic
 template. Both port fields, and each service's `port: 0`, are
-commented and marked required on systemd. An empty configuration, an unreachable `--base-url`, a cluster
-with no hosts, mixed orchestrators and an unrecognized orchestrator all
-take that path. `init` succeeds whatever detection finds, so it works
+commented and marked required on systemd. An empty configuration, an
+unreachable `--base-url`, a cluster with no hosts, mixed orchestrators
+and an unrecognized orchestrator all take that path. `init` succeeds whatever detection finds, so it works
 offline. Every mode names what it found on `stderr`, and `stdout` holds
 only YAML.
 
 `create` and `update` run the other half of that check. When a spec
 leaves a port unset on a node or a service that targets a systemd
 host, they warn on `stderr` and send the spec anyway, because the rule
-is the server's to enforce. Set the ports on each node, and `port` on
-each service. The Control Plane folds a top-level pair into every node
-that leaves them unset, which collides the moment two nodes share a
-host.
+is the server's to enforce. Set a distinct `port` and `patroni_port` on
+each node, and `port` on each service. The Control Plane folds a
+top-level pair into every node that leaves them unset, which collides
+the moment two nodes share a host.
 
 ## Running the Interview
 
@@ -200,6 +200,29 @@ A Control Plane 0.10 server rejects what 1.0 added:
   `audit_trace_metadata_only` keys.
 - the `gemini` provider value.
 - rag's `rerank` and `allow_include_sources` keys.
+
+### Services on systemd Hosts
+
+A Control Plane 1.0 server on the systemd orchestrator runs services
+from packages installed on the host. Install the service's package on
+every host listed in its `host_ids`:
+
+| Service | Package |
+|---|---|
+| postgrest | `pgedge-postgrest` |
+| mcp | `pgedge-postgres-mcp` |
+| rag | `pgedge-rag-server2` |
+
+When a package is missing, `database create` and `database update`
+fail and name the service and host, for example `service 'postgrest'
+is not installed on host 'host-1'`. Install the package on that host
+and run the command again. An mcp knowledgebase file must also be
+readable by the `pgedge` user.
+
+On systemd, each service also needs a `port`. Set `port: 0` to have the
+Control Plane assign one. Without it, `database create` and `database
+update` fail with `port is required for host <host>, which uses the
+systemd orchestrator`.
 
 ## Creating a Database
 
@@ -277,9 +300,9 @@ removes and asks you to confirm. Off a terminal, the command exits with
 status 2 unless you pass `--force`.
 
 `database upgrade` moves the database to a new container image, which
-is how a minor-version upgrade lands. The target must be a newer build
-in the same Postgres and Spock major bucket. The upgrade restarts the
-database, so it prompts:
+is how a minor-version upgrade lands on Docker Swarm. The target must
+be a newer build in the same Postgres and Spock major bucket. The
+upgrade restarts the database, so it prompts:
 
     pgedge controlplane database upgrade storefront \
         --image pgedge/pgedge:16.4-1 --wait
@@ -290,6 +313,24 @@ The command asks you to confirm, and you type `y` to proceed:
 
 `--image` is required. The CLI checks it at run time, so omitting it is
 a usage error rather than a cobra complaint.
+
+### Minor Upgrades on systemd
+
+A systemd Control Plane refuses `database upgrade`. Upgrade the
+Postgres package, and the Spock package for a Spock database, on each
+host with the operating system's package manager. Then restart each
+`patroni-*` service, one host at a time, replicas first.
+
+For a Spock database on Postgres 16.15, 17.11, 18.6 or later, the
+restart does not apply `postgresql_conf.output_plugin_libraries`, and
+Spock replication stays broken until it is set. Once every host runs
+the patched minor version, send a `database update` whose spec carries
+this block:
+
+    postgresql_conf:
+      output_plugin_libraries: "pgoutput, test_decoding, spock_output"
+
+Postgres refuses to start with that setting on an older minor version.
 
 ## Deleting a Database and Using the Force Flags
 
