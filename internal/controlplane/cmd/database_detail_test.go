@@ -306,10 +306,10 @@ func TestDatabaseGetUpgrades(t *testing.T) {
 }
 
 // TestDatabaseGetUpgradesOutcomes separates the three shapes of the
-// field under --upgrades: absent (systemd omits it), empty, present.
+// field under --upgrades: absent (the server omits an empty list),
+// empty, present.
 func TestDatabaseGetUpgradesOutcomes(t *testing.T) {
-	const upgradesNotReturned = "The Control Plane returned no upgrade " +
-		"information for this database."
+	const upgradesNotReturned = "No upgrades available. On systemd"
 	head := strings.TrimSuffix(databaseBody, "}")
 	plainRT, plainOut, _ := newTestRuntime(t, "", "text")
 	if err := runControlplane(t, plainRT, plainOut,
@@ -343,12 +343,13 @@ func TestDatabaseGetUpgradesOutcomes(t *testing.T) {
 				t.Fatalf("get: %v", err)
 			}
 			errs := stderr.String()
-			for _, s := range []string{upgradesNotReturned,
-				"No upgrades available."} {
-				if want := s == tc.wantStderr; strings.Contains(errs, s) != want {
-					t.Errorf("stderr has %q = %v, want %v: %q",
-						s, !want, want, errs)
+			if tc.wantStderr == "" {
+				if strings.Contains(errs, "No upgrades available.") {
+					t.Errorf("unexpected upgrade sentence: %q", errs)
 				}
+			} else if !strings.Contains(errs, tc.wantStderr) {
+				t.Errorf("stderr = %q, want it to contain %q",
+					errs, tc.wantStderr)
 			}
 			gotTable := strings.Contains(out.String(), "Available upgrades")
 			if gotTable != tc.wantTable {
