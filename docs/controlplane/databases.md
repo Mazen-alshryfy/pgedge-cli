@@ -298,8 +298,17 @@ status 2 unless you pass `--force`.
 
 `database upgrade` moves the database to a new container image, which
 is how a minor-version upgrade lands on Docker Swarm. A systemd Control
-Plane refuses it: upgrade the Postgres package on each host with the
-operating system's package manager instead. The target must be a newer build
+Plane refuses it. On systemd, upgrade the Postgres package (and the
+Spock package, for a Spock database) on each host with the operating
+system's package manager, then restart each `patroni-*` service, one
+host at a time, replicas first.
+
+For a Spock database on Postgres 16.15, 17.11, 18.6 or later, the
+restart does not apply `postgresql_conf.output_plugin_libraries`, and
+Spock replication stays broken until it is set. Once every host runs
+the patched minor version, send a `database update` whose spec sets it
+to `pgoutput, test_decoding, spock_output`. Postgres refuses to start with that setting
+on an older minor version. The target must be a newer build
 in the same Postgres and Spock major bucket. The upgrade restarts the
 database, so it prompts:
 
