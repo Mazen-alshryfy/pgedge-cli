@@ -305,6 +305,65 @@ func TestDatabaseGetUpgrades(t *testing.T) {
 	})
 }
 
+// TestDatabaseGetUpgradesOutcomes separates the three shapes of the
+// field under --upgrades: absent (the server omits an empty list),
+// empty, present.
+func TestDatabaseGetUpgradesOutcomes(t *testing.T) {
+	const upgradesNotReturned = "No upgrades available. On systemd"
+	head := strings.TrimSuffix(databaseBody, "}")
+	plainRT, plainOut, _ := newTestRuntime(t, "", "text")
+	if err := runControlplane(t, plainRT, plainOut,
+		newServer(t, jsonHandler(200, databaseBody)),
+		"database", "get", "storefront"); err != nil {
+		t.Fatalf("plain get: %v", err)
+	}
+	for _, tc := range []struct {
+		name       string
+		body       string
+		flag       bool
+		wantStderr string // "" means no upgrade sentence at all
+		wantTable  bool
+	}{
+		{"absent, asked", databaseBody, true, upgradesNotReturned, false},
+		{"absent, not asked", databaseBody, false, "", false},
+		{"empty, asked", head + `,"available_upgrades":[]}`, true,
+			"No upgrades available.", false},
+		{"present, asked", head + `,"available_upgrades":[{"image":` +
+			`"img:16.15","postgres_version":"16.15","spock_version":"5"}]}`,
+			true, "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rt, out, stderr := newTestRuntime(t, "", "text")
+			args := []string{"database", "get", "storefront"}
+			if tc.flag {
+				args = append(args, "--upgrades")
+			}
+			if err := runControlplane(t, rt, out,
+				newServer(t, jsonHandler(200, tc.body)), args...); err != nil {
+				t.Fatalf("get: %v", err)
+			}
+			errs := stderr.String()
+			if tc.wantStderr == "" {
+				if strings.Contains(errs, "No upgrades available.") {
+					t.Errorf("unexpected upgrade sentence: %q", errs)
+				}
+			} else if !strings.Contains(errs, tc.wantStderr) {
+				t.Errorf("stderr = %q, want it to contain %q",
+					errs, tc.wantStderr)
+			}
+			gotTable := strings.Contains(out.String(), "Available upgrades")
+			if gotTable != tc.wantTable {
+				t.Errorf("table rendered = %v, want %v:\n%s",
+					gotTable, tc.wantTable, out.String())
+			}
+			if !tc.wantTable && out.String() != plainOut.String() {
+				t.Errorf("stdout differs from a plain get:\n%s",
+					out.String())
+			}
+		})
+	}
+}
+
 // rowStartingWith returns the line of a section whose first cell is
 // the given value.
 func rowStartingWith(t *testing.T, sec, first string) string {

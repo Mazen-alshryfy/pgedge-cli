@@ -232,7 +232,8 @@ func retentionType(t *api.BackupRepositorySpecRetentionFullType) string {
 
 // printAvailableUpgrades renders the upgrade candidates the Control
 // Plane returns when asked for them with include=available_upgrades.
-// Absent means not asked; an empty list means asked and none.
+// An empty list means asked and none; absence is 'database get's to
+// report, since only it knows whether --upgrades asked.
 func printAvailableUpgrades(rt *module.Runtime, d *api.Database3) error {
 	if d.AvailableUpgrades == nil {
 		return nil

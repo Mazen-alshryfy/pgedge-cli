@@ -122,7 +122,9 @@ orchestrator options are in -o yaml and -o json only.
 
 --upgrades also asks for the newer images this database can be
 upgraded to and lists them under "Available upgrades". The list
-is what 'database upgrade --image' takes.
+is what 'database upgrade --image' takes. When there are none, a
+sentence on stderr says so. On systemd, minor upgrades come from
+each host's package manager and the list is always empty.
 
 -o yaml and -o json both emit the whole database, including its
 spec. 'database update -f' reads the spec section out of that
@@ -177,7 +179,17 @@ Example:
 				fmt.Fprintln(rt.Stderr, "No database data returned.")
 				return nil
 			}
-			return printDatabaseDetail(rt, d)
+			if err := printDatabaseDetail(rt, d); err != nil {
+				return err
+			}
+			// The server omits an empty list (omitempty), so absence
+			// under --upgrades means none, on swarm and systemd alike.
+			if upgrades && d.AvailableUpgrades == nil {
+				fmt.Fprintln(rt.Stderr, "No upgrades available. On "+
+					"systemd, minor upgrades come from each host's "+
+					"package manager.")
+			}
+			return nil
 		},
 	}
 	cmd.Flags().BoolVar(&upgrades, "upgrades", false,
