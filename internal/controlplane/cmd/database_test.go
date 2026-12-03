@@ -506,8 +506,7 @@ func TestLegacy404SurfacesNotFoundError(t *testing.T) {
 	if !ok {
 		t.Fatalf("want *ExitError, got %T: %v", err, err)
 	}
-	wantMsg := `resource not found (404): ` +
-		`{"name":"not_found","message":"database not found"}`
+	wantMsg := `resource not found (404): database not found`
 	if ee.Error() != wantMsg {
 		t.Errorf("message = %q, want %q", ee.Error(), wantMsg)
 	}

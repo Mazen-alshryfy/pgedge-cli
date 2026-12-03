@@ -78,6 +78,39 @@ func bodyExcerpt(body string) string {
 		httplog.RedactBody([]byte(body), maxBodyExcerpt), " \t\r\n")
 }
 
+// maxEnvelopeMessage bounds a decoded error message. It is wider than
+// maxBodyExcerpt because Control Plane 1.0 reports every invalid
+// service of a spec in one message.
+const maxEnvelopeMessage = 4096
+
+// errorDetail renders what checkResponse prints after the status: the
+// message of a Control Plane {"name","message"} envelope, one
+// newline-separated error per indented line, or bodyExcerpt for any
+// other body. The raw body stays visible under --debug's wire dump.
+// Decoding turns the server's \n escapes into real control
+// characters, so each line goes through output.Sanitize.
+func errorDetail(body string) string {
+	var e struct {
+		Name    string `json:"name"`
+		Message string `json:"message"`
+	}
+	if json.Unmarshal([]byte(body), &e) != nil || e.Name == "" ||
+		strings.TrimSpace(e.Message) == "" {
+		return bodyExcerpt(body)
+	}
+	msg := e.Message
+	if r := []rune(msg); len(r) > maxEnvelopeMessage {
+		msg = string(r[:maxEnvelopeMessage]) + "… (truncated)"
+	}
+	var lines []string
+	for _, l := range strings.Split(msg, "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			lines = append(lines, output.Sanitize(l))
+		}
+	}
+	return strings.Join(lines, "\n  ")
+}
+
 // checkResponse maps a non-2xx HTTP status to a descriptive
 // *ExitError, or returns nil on success. Messages show the excerpt, but
 // classification reads the full body: the routeMissBody comparison is
@@ -86,7 +119,7 @@ func checkResponse(status int, body string) error {
 	if status >= 200 && status < 300 {
 		return nil
 	}
-	excerpt := bodyExcerpt(body)
+	excerpt := errorDetail(body)
 	switch status {
 	case http.StatusNotFound:
 		if strings.TrimSpace(body) == routeMissBody {
