@@ -166,7 +166,7 @@ func sweepEmptySuccess(t *testing.T, shape emptySuccessShape) {
 			}
 			switch {
 			case strings.HasSuffix(r.URL.Path, "/v1/version"):
-				_, _ = w.Write([]byte(`{"version":"0.10.0"}`))
+				_, _ = w.Write([]byte(`{"version":"1.0.0"}`))
 			case strings.HasSuffix(r.URL.Path, "/regions"):
 				_, _ = w.Write([]byte(`[{"region":"us-east-1"}]`))
 			case strings.HasSuffix(r.URL.Path, "/sizes"):

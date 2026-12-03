@@ -2,7 +2,7 @@ package svccfg
 
 // MCPServiceUser mirrors control-plane
 // server/internal/database/mcp_service_config.go:13-16
-// (MCPServiceUser) at v1.0.0-rc.1 (openapi/SOURCE CP_TAG): one entry of
+// (MCPServiceUser) at v1.0.0 (openapi/SOURCE CP_TAG): one entry of
 // the mcp config's bootstrap-only init_users list.
 type MCPServiceUser struct {
 	Username string `json:"username"`
@@ -11,7 +11,7 @@ type MCPServiceUser struct {
 
 // MCPConfig mirrors control-plane
 // server/internal/database/mcp_service_config.go:20-71
-// (MCPServiceConfig) at v1.0.0-rc.1 (openapi/SOURCE CP_TAG), the typed
+// (MCPServiceConfig) at v1.0.0 (openapi/SOURCE CP_TAG), the typed
 // form CP parses ServiceSpec.Config into after validation
 // (ParseMCPServiceConfig, :119-425). Field names, order and json tags
 // are copied verbatim. It is never (de)serialized against a real
@@ -72,7 +72,7 @@ type MCPConfig struct {
 
 // mcpKeys mirrors mcpKnownKeys
 // (server/internal/database/mcp_service_config.go:74-105) at
-// v1.0.0-rc.1, 30 keys, plus the conditional/secret/bootstrap rules CP
+// v1.0.0, 30 keys, plus the conditional/secret/bootstrap rules CP
 // enforces in ParseMCPServiceConfig (same file, :119-425) that a flat
 // key list cannot express:
 //
@@ -96,9 +96,6 @@ type MCPConfig struct {
 //     on update, accepted on create.
 //   - :378-387 — audit_trace_metadata_only is rejected unless
 //     audit_trace_enabled is true.
-//
-// gemini, gemini_api_key and the audit_trace_* keys are new since
-// v0.10.0, whose parser rejects them as unknown.
 //
 // config: {} is valid for mcp — every key here is optional absent
 // llm_enabled/kb_enabled being turned on.

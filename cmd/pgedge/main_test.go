@@ -1428,7 +1428,7 @@ func dryRunStub(t *testing.T, writes *atomic.Int64) string {
 			case testsupport.TokenPath:
 				_, _ = w.Write([]byte(testsupport.TokenBody))
 			case "/v1/version":
-				_, _ = w.Write([]byte(`{"version":"0.10.0"}`))
+				_, _ = w.Write([]byte(`{"version":"1.0.0"}`))
 			default:
 				_, _ = w.Write([]byte(
 					`{"id":"7f3a5c1e-0000-4000-8000-000000000000",` +

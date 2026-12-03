@@ -45,14 +45,14 @@ func sourceValue(t *testing.T, key string) string {
 // controlplaneFloorProseRe matches a floor statement in hand-written prose: a
 // `>=` followed by a three-component version, optionally "v"-prefixed.
 // Every one of the controlplane reference's floor mentions takes that
-// shape today ("supports Control Plane >= 0.10.0", "`supported: >=
-// 0.10.0`", "supported floor (>= 0.10.0)" twice), which is why the
+// shape today ("supports Control Plane >= 1.0.0", "`supported: >=
+// 1.0.0`", "supported floor (>= 1.0.0)" twice), which is why the
 // pattern can be this narrow: it never sees an unrelated version
 // literal, so a future "Postgres 17.2.1" cannot make this gate cry
 // wolf.
 //
 // The narrowness is also why the caller asserts a non-zero match count.
-// A rewrite to "supports Control Plane 0.10.0 and later" would drop out
+// A rewrite to "supports Control Plane 1.0.0 and later" would drop out
 // of this pattern entirely, and a regex-based prose gate that matches
 // nothing is indistinguishable from prose that agrees.
 var controlplaneFloorProseRe = regexp.MustCompile(`>=\s*v?(\d+\.\d+\.\d+)`)

@@ -134,4 +134,4 @@ Each rule is stated in full on the page named beside it.
 - **Read a failure with `database get <id> --failure`.** It prints the
   latest task's error without a task ID. See `database`.
 - **Pass `--all` to `task list` to read every page.** See `task`.
-- **This CLI supports Control Plane 0.10.0 and later.** See the index.
+- **This CLI supports Control Plane 1.0.0 and later.** See the index.

@@ -186,9 +186,7 @@ locale, database_users, backup_config, restore_config, services,
 postgresql_conf, pg_hba_conf, and per-node overrides on the nodes
 block — so the file doubles as inline reference. The `locale` stub
 stays commented: Control Plane fixes it at create, never with
-`restore_config`, and only from 1.0. `database create` refuses a spec
-with `locale` (exit 2) when the server reports a version below 1.0,
-which would ignore it.
+`restore_config`.
 
 init also tries to detect the target Control Plane's orchestrator —
 the same resolved connection every controlplane verb uses (profile, --base-url,
@@ -267,12 +265,7 @@ inventory:
 | rag | 2 top-level keys (`pipelines`, `defaults`) over a closed nested tree | No — `pipelines` is required, >= 1 entry | Every nested key is closed-world (unknown nested keys are rejected, not just the top two) |
 | postgrest | 8 flat keys | No — `db_anon_role` is required | Everything else defaults |
 
-The key sets are Control Plane 1.0's. A 0.10 server rejects what 1.0
-added: mcp's `gemini_api_key`, `audit_trace_enabled` and
-`audit_trace_metadata_only`, the `gemini` provider value, and rag's
-`rerank` and `allow_include_sources`.
-
-On a systemd Control Plane (1.0 or later), every host in a service's
+On a systemd Control Plane, every host in a service's
 `host_ids` needs that service's package installed: `pgedge-postgrest`
 for postgrest, `pgedge-postgres-mcp` for mcp, `pgedge-rag-server2` for
 rag. A missing package fails `database create`/`update` with

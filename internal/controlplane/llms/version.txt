@@ -16,7 +16,7 @@ Show the Control Plane server version
 Show the Control Plane server version — the version of the
 control-plane server that controlplane is pointed at, distinct from
 `pgedge version` (the CLI's own version). Doubles as a reachability
-check. Below this CLI's supported floor (>= 0.10.0), prints a
+check. Below this CLI's supported floor (>= 1.0.0), prints a
 one-time warning to stderr naming both versions.
 
 **Example:**

@@ -176,7 +176,7 @@ The following table describes the rows it can print:
 | Reachable | One row per configured base URL, with the server's version, or `error` when the server could not be asked. |
 | Cluster | Whether a cluster exists. Omitted when no server could be asked. |
 
-This CLI supports Control Plane 0.10.0 and above. A reachable server
+This CLI supports Control Plane 1.0.0 and above. A reachable server
 below that floor turns its Reachable row into a warning naming both
 versions, and the exit code is unaffected. A version string the CLI
 cannot parse, such as a development build's `dev`, never warns:

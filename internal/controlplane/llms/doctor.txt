@@ -23,7 +23,7 @@ Diagnose the Control Plane connection. Shows the resolved
 connection and probes EACH configured server twice: `/v1/version`
 for reachability and `/v1/cluster` for whether a cluster exists.
 Use it first when a controlplane command cannot connect. A reachable server
-below this CLI's supported floor (>= 0.10.0) reports as a
+below this CLI's supported floor (>= 1.0.0) reports as a
 `warning` row naming both versions, not as an error; doctor's own
 exit code is unaffected either way.
 

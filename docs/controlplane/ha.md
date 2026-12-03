@@ -12,7 +12,7 @@ it. The [Control Plane standup workflow](local-server.md)
 covers getting the server running and the cluster initialized, and
 the [Control Plane databases guide](databases.md) covers writing a
 spec and creating the database. This CLI supports
-Control Plane 0.10.0 and later.
+Control Plane 1.0.0 and later.
 `pgedge controlplane doctor` turns its Reachable row into a warning
 when a server reports a version below that floor.
 
@@ -262,7 +262,7 @@ points at `cluster init`.
 The second case is a 404 carrying the router's plain
 `404 page not found` instead of a JSON error. It means the server
 lacks the endpoint entirely, which is how a Control Plane below the
-0.10.0 floor appears.
+1.0.0 floor appears.
 Both cases exit with status 1, even where a 404 suggests status 4.
 
 The [exit codes reference](../exit-codes.md) carries the contract for

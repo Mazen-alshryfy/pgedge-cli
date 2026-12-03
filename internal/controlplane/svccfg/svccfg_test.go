@@ -7,7 +7,7 @@ import (
 
 // wantMCPKeys is the literal 30-key inventory from control-plane
 // server/internal/database/mcp_service_config.go:74-105 (mcpKnownKeys)
-// at v1.0.0-rc.1. Stated here as an independent expectation — not derived
+// at v1.0.0. Stated here as an independent expectation — not derived
 // from mcpKeys — so this test is a restatement of the inventory, not
 // a tautology over the implementation.
 var wantMCPKeys = []string{
@@ -24,7 +24,7 @@ var wantMCPKeys = []string{
 }
 
 // wantRAGKeys is every field name in the RAG pipeline tree
-// (server/internal/database/rag_service_config.go) at v1.0.0-rc.1,
+// (server/internal/database/rag_service_config.go) at v1.0.0,
 // flattened, 24 names.
 var wantRAGKeys = []string{
 	"pipelines", "name", "description", "tables", "table", "text_column",
@@ -36,7 +36,7 @@ var wantRAGKeys = []string{
 
 // wantPostgRESTKeys is the literal 8-key inventory from
 // server/internal/database/postgrest_service_config.go:25-34
-// (postgrestKnownKeys) at v1.0.0-rc.1.
+// (postgrestKnownKeys) at v1.0.0.
 var wantPostgRESTKeys = []string{
 	"db_schemas", "db_anon_role", "db_pool", "max_rows", "jwt_secret",
 	"jwt_aud", "jwt_role_claim_key", "server_cors_allowed_origins",
@@ -125,8 +125,8 @@ func TestRequiredKeyNamesSubsetOfKeys(t *testing.T) {
 // rather than only by the cross-package
 // TestServiceConfigKeysFloorMatchesSourceTag gate in internal/clitest.
 func TestKeysFloorMatchesDocumentedVersion(t *testing.T) {
-	if KeysFloor != "1.0.0-rc.1" {
-		t.Errorf("KeysFloor = %q, want %q", KeysFloor, "1.0.0-rc.1")
+	if KeysFloor != "1.0.0" {
+		t.Errorf("KeysFloor = %q, want %q", KeysFloor, "1.0.0")
 	}
 }
 

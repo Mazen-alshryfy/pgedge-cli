@@ -85,19 +85,24 @@ func TestBelowFloor(t *testing.T) {
 		wantBelow bool
 		wantOK    bool
 	}{
-		{name: "below floor patch", version: "v0.9.1", wantBelow: true, wantOK: true},
-		{name: "below floor minor", version: "v0.8.9", wantBelow: true, wantOK: true},
-		{name: "at floor", version: "v0.10.0", wantBelow: false, wantOK: true},
-		{name: "above floor patch", version: "v0.10.1", wantBelow: false, wantOK: true},
-		{name: "above floor minor", version: "v0.11.0", wantBelow: false, wantOK: true},
-		{name: "above floor major", version: "v1.0.0", wantBelow: false, wantOK: true},
+		{name: "below floor minor", version: "v0.11.0", wantBelow: true, wantOK: true},
+		{name: "below floor patch", version: "v0.11.3", wantBelow: true, wantOK: true},
+		{name: "former floor", version: "v0.10.0", wantBelow: true, wantOK: true},
+		{name: "at floor", version: "v1.0.0", wantBelow: false, wantOK: true},
+		{name: "above floor patch", version: "v1.0.1", wantBelow: false, wantOK: true},
+		{name: "above floor minor", version: "v1.1.0", wantBelow: false, wantOK: true},
+		{name: "above floor major", version: "v2.0.0", wantBelow: false, wantOK: true},
+		{
+			name:    "release candidate reads as its release",
+			version: "v1.0.0-rc.1", wantBelow: false, wantOK: true,
+		},
 		{
 			name:    "below floor with git-describe suffix",
-			version: "v0.9.1-3-gabc1234", wantBelow: true, wantOK: true,
+			version: "v0.11.0-3-gabc1234", wantBelow: true, wantOK: true,
 		},
 		{
 			name:    "at floor with dev suffix stays parseable",
-			version: "v0.10.0-dirty", wantBelow: false, wantOK: true,
+			version: "v1.0.0-dirty", wantBelow: false, wantOK: true,
 		},
 		{name: "unparseable dev string", version: "dev", wantBelow: false, wantOK: false},
 		{name: "empty string", version: "", wantBelow: false, wantOK: false},
@@ -120,11 +125,11 @@ func TestBelowFloor(t *testing.T) {
 
 func TestFloorWarning(t *testing.T) {
 	t.Run("below floor names both versions and the policy", func(t *testing.T) {
-		msg := floorWarning("v0.9.1")
+		msg := floorWarning("v0.11.0")
 		if msg == "" {
-			t.Fatal("want a warning for v0.9.1, got none")
+			t.Fatal("want a warning for v0.11.0, got none")
 		}
-		if !strings.Contains(msg, "v0.9.1") {
+		if !strings.Contains(msg, "v0.11.0") {
 			t.Errorf("warning does not name the server version: %q", msg)
 		}
 		if !strings.Contains(msg, SupportFloor) {
@@ -136,7 +141,7 @@ func TestFloorWarning(t *testing.T) {
 	})
 
 	t.Run("at floor is silent", func(t *testing.T) {
-		if msg := floorWarning("v0.10.0"); msg != "" {
+		if msg := floorWarning("v1.0.0"); msg != "" {
 			t.Errorf("want no warning at the floor, got %q", msg)
 		}
 	})
@@ -154,7 +159,7 @@ func TestFloorWarning(t *testing.T) {
 	// below if parsed still yields no warning is the meaningful case;
 	// a version already above the floor would stay silent either way.
 	t.Run("malformed dev string never warns", func(t *testing.T) {
-		for _, v := range []string{"dev", "", "docker", "0.9.1.2.3"} {
+		for _, v := range []string{"dev", "", "docker", "0.11.1.2.3"} {
 			if msg := floorWarning(v); msg != "" {
 				t.Errorf("floorWarning(%q) = %q, want no warning for an "+
 					"unparseable version", v, msg)
