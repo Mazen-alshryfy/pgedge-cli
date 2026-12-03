@@ -143,7 +143,8 @@ Those sections report runtime health, not provisioning failures:
 - They are **runtime health**, written by the Control Plane's instance
   monitor when it cannot reach Patroni or open a database connection.
   A stopped instance reports e.g. `instance stopped: no postgres
-  container found`.
+  container found` on Docker Swarm; on systemd it reads `unknown` with
+  a `connection refused` error from Patroni.
 - A **provisioning** failure records no reason on any instance. A
   spec that fails during planning never creates an instance at all,
   so `database get` shows a `failed` database with no instances in
@@ -265,6 +266,17 @@ The key sets are Control Plane 1.0's. A 0.10 server rejects what 1.0
 added: mcp's `gemini_api_key`, `audit_trace_enabled` and
 `audit_trace_metadata_only`, the `gemini` provider value, and rag's
 `rerank` and `allow_include_sources`.
+
+On a systemd Control Plane (1.0 or later), every host in a service's
+`host_ids` needs that service's package installed: `pgedge-postgrest`
+for postgrest, `pgedge-postgres-mcp` for mcp, `pgedge-rag-server2` for
+rag. A missing package fails `database create`/`update` with
+`service '<type>' is not installed on host '<host>'`; install the
+package on that host and retry. An mcp knowledgebase file must be
+readable by the `pgedge` user. Each service also needs a `port` on
+systemd (`port: 0` assigns one); without it the server rejects the
+spec with `port is required for host <host>, which uses the systemd
+orchestrator`.
 
 It then offers a guided restore_config section: opt in to create the
 database by restoring an existing backup, then supply the repository
@@ -474,7 +486,20 @@ Upgrade a database to a new image
 Apply a minor-version upgrade, moving the database to the container
 image given by --image (a newer build in the same Postgres/Spock major
 bucket). Restarts the database; prompts for confirmation (use --force
-to skip).
+to skip). Docker Swarm only: a systemd Control Plane rejects it with a
+400. On systemd, upgrade the Postgres (and Spock) package on each host
+with the OS package manager and restart each `patroni-*` service, one
+host at a time, replicas first. A Spock database on Postgres 16.15,
+17.11, 18.6 or later then needs a `database update` whose spec carries
+this, or Spock replication stays broken:
+
+```yaml
+postgresql_conf:
+  output_plugin_libraries: "pgoutput, test_decoding, spock_output"
+```
+
+Send it only once every host runs the patched minor version, because
+Postgres refuses to start with that setting on an older one.
 
 **Example:**
 
