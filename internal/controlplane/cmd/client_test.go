@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"errors"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -184,14 +185,14 @@ func TestCheckResponse(t *testing.T) {
 			wantCode:     ExitGeneral,
 			wantContains: "supports Control Plane >= " + SupportFloor,
 		},
-		// genuine miss: JSON APIError body keeps the legacy path exactly
+		// genuine miss: a JSON APIError body stays exit 4 and prints
+		// its message
 		{
-			name:     "json api error",
-			status:   http.StatusNotFound,
-			body:     `{"name":"not_found","message":"database not found"}`,
-			wantCode: ExitNotFound,
-			wantExact: `resource not found (404): ` +
-				`{"name":"not_found","message":"database not found"}`,
+			name:      "json api error",
+			status:    http.StatusNotFound,
+			body:      `{"name":"not_found","message":"database not found"}`,
+			wantCode:  ExitNotFound,
+			wantExact: `resource not found (404): database not found`,
 		},
 		// empty body stays legacy
 		{
@@ -857,5 +858,78 @@ func TestResolveConnectionAcceptsAProfileTimeout(t *testing.T) {
 func TestBodyExcerptTrimsTrailingWhitespace(t *testing.T) {
 	if got := bodyExcerpt("{\"message\":\"x\"}\r\n\n"); got != `{"message":"x"}` {
 		t.Errorf("bodyExcerpt = %q", got)
+	}
+}
+
+// multiErrorBody is the shape a Control Plane 1.0 400 takes when a spec
+// has several invalid services: one message, errors joined by \n.
+const multiErrorBody = `{"name":"invalid_input","message":"failed to ` +
+	`validate database spec: service \"postgrest-1\": port is required` +
+	`\nservice \"mcp-1\": port is required"}`
+
+func TestCheckResponseRendersEnvelopeMessage(t *testing.T) {
+	for _, tc := range []struct {
+		name, body, want string
+	}{
+		{"multi-error", multiErrorBody,
+			"API error (400): failed to validate database spec: service " +
+				`"postgrest-1": port is required` + "\n" +
+				`  service "mcp-1": port is required`},
+		{"single error",
+			`{"name":"invalid_input","message":"database_name is required"}`,
+			"API error (400): database_name is required"},
+		{"blank lines dropped",
+			`{"name":"invalid_input","message":"a\n\n  b  \n"}`,
+			"API error (400): a\n  b"},
+		{"control characters escaped",
+			`{"name":"invalid_input","message":"bad \u001b[31mred\r\nnext"}`,
+			`API error (400): bad \x1b[31mred` + "\n  next"},
+		{"non-JSON body unchanged", "<html>bad gateway</html>",
+			"API error (400): <html>bad gateway</html>"},
+		{"JSON without the envelope unchanged", `{"error":"x"}`,
+			`API error (400): {"error":"x"}`},
+		{"empty message unchanged", `{"name":"invalid_input","message":""}`,
+			`API error (400): {"name":"invalid_input","message":""}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := checkResponse(http.StatusBadRequest, tc.body)
+			var ee *ExitError
+			if !errors.As(err, &ee) {
+				t.Fatalf("want *ExitError, got %T", err)
+			}
+			if ee.Error() != tc.want {
+				t.Errorf("message =\n%q\nwant\n%q", ee.Error(), tc.want)
+			}
+			if ee.Code() != ExitGeneral {
+				t.Errorf("code = %d, want %d", ee.Code(), ExitGeneral)
+			}
+		})
+	}
+}
+
+func TestEnvelopeMessageIsBounded(t *testing.T) {
+	long := strings.Repeat("x", maxEnvelopeMessage+10)
+	got := errorDetail(`{"name":"invalid_input","message":"` + long + `"}`)
+	if !strings.HasSuffix(got, "… (truncated)") ||
+		len([]rune(got)) != maxEnvelopeMessage+len([]rune("… (truncated)")) {
+		t.Errorf("message not bounded: %d runes", len([]rune(got)))
+	}
+}
+
+// TestDebugKeepsTheRawErrorBody: the printed error carries the decoded
+// message, and --debug's wire dump still shows the envelope as sent.
+func TestDebugKeepsTheRawErrorBody(t *testing.T) {
+	rt, out, errOut := newTestRuntime(t, "", "text")
+	rt.Debug = true
+	url := newServer(t, jsonHandler(http.StatusBadRequest, multiErrorBody))
+	err := runControlplane(t, rt, out, url, "database", "list")
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	if strings.Contains(err.Error(), `"name"`) {
+		t.Errorf("error still prints the envelope: %q", err.Error())
+	}
+	if !strings.Contains(errOut.String(), `"name":"invalid_input"`) {
+		t.Errorf("--debug dump lacks the raw body:\n%s", errOut.String())
 	}
 }
