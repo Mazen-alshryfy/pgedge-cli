@@ -114,22 +114,25 @@ therefore writes both, uncommented, with distinct values. The port
 sequence starts at 5432 and the Patroni sequence at 8008. Under `-i`,
 a port you answer for one node is kept, and the allocation walks past
 it. The values differ per node because two nodes sharing a host cannot
-share a port.
+share a port. systemd also requires a port on every service, so each
+service gets `port: 0`, which has the Control Plane assign a free
+port. A swarm template sets no service port.
 
 When detection is inconclusive, `init` falls back to a generic
-template. Both port fields are commented and marked required on
-systemd. An empty configuration, an unreachable `--base-url`, a cluster
-with no hosts, mixed orchestrators and an unrecognized orchestrator all
-take that path. `init` succeeds whatever detection finds, so it works
+template. Both port fields, and each service's `port: 0`, are
+commented and marked required on systemd. An empty configuration, an
+unreachable `--base-url`, a cluster with no hosts, mixed orchestrators
+and an unrecognized orchestrator all take that path. `init` succeeds whatever detection finds, so it works
 offline. Every mode names what it found on `stderr`, and `stdout` holds
 only YAML.
 
 `create` and `update` run the other half of that check. When a spec
-leaves a port unset on a node that targets a systemd host, they warn on
-`stderr` and send the spec anyway, because the rule is the server's to
-enforce. Set a distinct `port` and `patroni_port` on each node. The
-Control Plane folds a top-level pair into every node that leaves them
-unset, which collides the moment two nodes share a host.
+leaves a port unset on a node or a service that targets a systemd
+host, they warn on `stderr` and send the spec anyway, because the rule
+is the server's to enforce. Set a distinct `port` and `patroni_port` on
+each node, and `port` on each service. The Control Plane folds a
+top-level pair into every node that leaves them unset, which collides
+the moment two nodes share a host.
 
 ## Running the Interview
 

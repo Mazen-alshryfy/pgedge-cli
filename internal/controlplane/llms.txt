@@ -50,8 +50,9 @@ a multi-`--base-url` failover print the warning to stderr.
   doctor` exits 0 and reports it as a row; `database init`'s
   orchestrator detection writes the generic template at exit 0; and
   the host-list read behind `database create` and `update`, which runs
-  only when a node lacks a systemd port, drops the error along with its
-  missing-port warning, while the write itself still answers 5.
+  only when a node or service lacks a systemd port, drops the error
+  along with its missing-port warning, while the write itself still
+  answers 5.
 
 Every verb that spawns a task writes exactly one object to stdout
 under `-o json`/`-o yaml`, the API's own response, with or without

@@ -341,3 +341,69 @@ func TestSystemdPortWarningAdvisesPerNodePorts(t *testing.T) {
 		}
 	}
 }
+
+const specServiceNoPort = specBothPortsSet + `services:
+  - service_type: postgrest
+    service_id: postgrest-1
+    connect_as: admin
+    host_ids: [host-1]
+    version: latest
+`
+
+const specServicePortZero = specServiceNoPort + "    port: 0\n"
+
+func TestWarnSystemdServicePortMissing(t *testing.T) {
+	const warning = `service "postgrest-1" targets host "host-1"`
+	for _, tc := range []struct {
+		name      string
+		spec      string
+		verb      string
+		orch      string
+		wantWarn  bool
+		wantHosts int
+	}{
+		{"create, systemd, no port", specServiceNoPort, "create",
+			"systemd", true, 1},
+		{"update, systemd, no port", specServiceNoPort, "update",
+			"systemd", true, 1},
+		{"create, swarm, no port", specServiceNoPort, "create",
+			"swarm", false, 1},
+		{"create, systemd, port 0", specServicePortZero, "create",
+			"systemd", false, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rt, out, errb := newTestRuntime(t, "", "text")
+			specPath := writeSpecFile(t, tc.spec)
+			var hostsCalls int
+			resp := createResp
+			args := []string{"database", tc.verb, "storefront",
+				"-f", specPath}
+			if tc.verb == "update" {
+				resp = updateResp
+				args = append(args, "--force")
+			}
+			url := hostsCountingServer(t,
+				`{"hosts":[{"id":"host-1","orchestrator":"`+tc.orch+`"}]}`,
+				resp, &hostsCalls)
+			if err := runControlplane(t, rt, out, url, args...); err != nil {
+				t.Fatalf("%s: %v", tc.verb, err)
+			}
+			if hostsCalls != tc.wantHosts {
+				t.Errorf("ListHosts called %d times, want %d",
+					hostsCalls, tc.wantHosts)
+			}
+			got := errb.String()
+			if strings.Contains(got, warning) != tc.wantWarn {
+				t.Errorf("service warning present = %v, want %v: %q",
+					!tc.wantWarn, tc.wantWarn, got)
+			}
+			if tc.wantWarn && !strings.Contains(got, "port: 0") {
+				t.Errorf("warning should name the port: 0 remedy: %q", got)
+			}
+			if strings.Contains(got, `node "n1"`) {
+				t.Errorf("nodes carry both ports; no node warning "+
+					"expected: %q", got)
+			}
+		})
+	}
+}

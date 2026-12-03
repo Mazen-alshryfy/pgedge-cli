@@ -34,8 +34,9 @@ Use --nodes to set how many nodes the template includes. Use
 init tries to detect the target Control Plane's orchestrator (the
 same resolved connection every controlplane verb uses, under one short overall
 deadline) and shapes the template to match: a systemd Control Plane
-gets port and patroni_port set on every node with distinct values, a
-Docker Swarm one gets no per-node ports. When no Control Plane answers --
+gets port and patroni_port set on every node with distinct values and
+port: 0 on every service, a Docker Swarm one gets no per-node or
+service ports. When no Control Plane answers --
 including the common case of none configured -- init stays usable
 offline and falls back to a generic, annotated template, naming what
 it found (or didn't) on stderr. Detection never fails the command.

@@ -1059,7 +1059,7 @@ func TestBuildSpecNodeNoOverridesUnchanged(t *testing.T) {
 		nodes:        []nodeValue{{name: "n1", hostIDs: []string{"h-1"}}},
 	}
 	got := buildSpec(v)
-	if strings.Contains(got, "    port:") ||
+	if strings.Contains(got, "\n    port:") ||
 		strings.Contains(got, "    postgres_version:") {
 		t.Errorf("node with no overrides emitted override keys:\n%s", got)
 	}
