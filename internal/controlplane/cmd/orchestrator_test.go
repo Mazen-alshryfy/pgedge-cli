@@ -788,8 +788,59 @@ func TestInterviewedNodePortNeverDuplicated(t *testing.T) {
 	}
 	// And exactly one `port:` key per node -- the override, or an
 	// allocated value, never both.
-	if n := strings.Count(specYAML, "    port: "); n != 3 {
+	if n := strings.Count(specYAML, "\n    port: "); n != 3 {
 		t.Errorf("want exactly 3 per-node port keys, got %d:\n%s",
 			n, specYAML)
+	}
+}
+
+func TestServicePortFollowsOrchestrator(t *testing.T) {
+	for _, tc := range []struct {
+		orch         string
+		wantPort     bool // populated service decodes with port: 0
+		stubPorts    int  // "port: 0" lines in the blank services stub
+		stubRequired bool // stub marks it REQUIRED on systemd
+	}{
+		{orch: "systemd", wantPort: true, stubPorts: 3},
+		{orch: "swarm", wantPort: false, stubPorts: 0},
+		{orch: "", wantPort: false, stubPorts: 3, stubRequired: true},
+	} {
+		t.Run("orchestrator="+tc.orch, func(t *testing.T) {
+			v := specValues{
+				databaseName: "db",
+				nodes: []nodeValue{
+					{name: "n1", hostIDs: []string{"h-1"}},
+				},
+				orchestrator: detectionResult{orchestrator: tc.orch},
+			}
+			stub := buildSpec(v)
+			if n := strings.Count(stub, "#     port: 0"); n != tc.stubPorts {
+				t.Errorf("stub port lines = %d, want %d:\n%s",
+					n, tc.stubPorts, stub)
+			}
+			if got := strings.Contains(stub,
+				"REQUIRED on systemd (0 assigns"); got != tc.stubRequired {
+				t.Errorf("stub REQUIRED note = %v, want %v:\n%s",
+					got, tc.stubRequired, stub)
+			}
+
+			v.services = []serviceValue{{
+				serviceType: "postgrest", serviceID: "postgrest-1",
+				connectAs: "admin", hostIDs: []string{"h-1"},
+			}}
+			populated := buildSpec(v)
+			spec := decodeSpec(t, populated)
+			if spec.Services == nil || len(*spec.Services) != 1 {
+				t.Fatalf("want one service:\n%s", populated)
+			}
+			port := (*spec.Services)[0].Port
+			if tc.wantPort && (port == nil || *port != 0) {
+				t.Errorf("service port = %v, want 0:\n%s", port, populated)
+			}
+			if !tc.wantPort && port != nil {
+				t.Errorf("service port = %d, want unset:\n%s",
+					*port, populated)
+			}
+		})
 	}
 }

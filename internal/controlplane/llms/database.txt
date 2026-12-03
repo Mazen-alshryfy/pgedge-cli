@@ -202,14 +202,17 @@ sharing a host cannot collide. The port sequence starts at 5432, or
 at the cluster-wide port you answered under -i, and the patroni
 sequence at 8008; a port you set on an individual node is kept as
 answered and the allocation walks past it rather than handing the
-same value to another node. A Docker Swarm Control Plane gets no
-per-node ports.
+same value to another node. Every service, in the commented stub and
+in interviewed services alike, gets `port: 0`: systemd requires a
+port on each service, and 0 has the Control Plane assign a free one.
+A Docker Swarm Control Plane gets no per-node or service ports.
 
 When detection is inconclusive — nothing configured, an unreachable
 --base-url, a Control Plane reporting no hosts, hosts reporting more
 than one orchestrator, or one this CLI does not recognize — init stays
 usable offline and falls back to the generic, annotated template, both
-port fields commented and marked required-on-systemd. Detection always
+port fields commented and marked required-on-systemd, and each
+service's `port: 0` commented the same way. Detection always
 falls back rather than failing the command, and init always prints one
 stderr line naming what it found (or didn't), even offline. Each of
 those lines is specific about which case it is, and the fallback ones

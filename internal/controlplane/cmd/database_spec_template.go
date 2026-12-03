@@ -632,6 +632,7 @@ func writeServices(b *strings.Builder, v specValues) {
 			fmt.Fprintf(b, "#     service_id: %s-1\n", styp)
 			b.WriteString("#     connect_as: admin\n")
 			b.WriteString("#     host_ids: [CHANGE-ME]\n")
+			writeServicePort(b, v, "#     ", "")
 			b.WriteString("#     version: latest\n")
 			writeServiceConfigGuidance(b, styp, "#     ", "")
 		}
@@ -639,14 +640,31 @@ func writeServices(b *strings.Builder, v specValues) {
 	}
 	b.WriteString("services:\n")
 	for _, s := range v.services {
-		writeService(b, s)
+		writeService(b, v, s)
+	}
+}
+
+// writeServicePort follows writeIdentity's port stub per orchestrator:
+// set under systemd, absent under swarm (unset leaves the service
+// unpublished), and in the undetected case commented with the systemd
+// requirement.
+func writeServicePort(b *strings.Builder, v specValues, indent,
+	comment string) {
+	switch v.orchestrator.orchestrator {
+	case "swarm":
+	case "systemd":
+		fmt.Fprintf(b, "%sport: 0   # required on systemd; 0 assigns "+
+			"a free port\n", indent)
+	default:
+		fmt.Fprintf(b, "%s%sport: 0   # REQUIRED on systemd (0 assigns "+
+			"a free port), optional on swarm\n", indent, comment)
 	}
 }
 
 // writeService renders one populated service block. All five required
 // ServiceSpec2 fields are always emitted so the block decodes into a
 // complete service.
-func writeService(b *strings.Builder, s serviceValue) {
+func writeService(b *strings.Builder, v specValues, s serviceValue) {
 	styp := s.serviceType
 	if styp == "" {
 		styp = "mcp"
@@ -670,6 +688,7 @@ func writeService(b *strings.Builder, s serviceValue) {
 	fmt.Fprintf(b, "    service_id: %s\n", quoteYAML(s.serviceID))
 	fmt.Fprintf(b, "    connect_as: %s\n", quoteYAML(s.connectAs))
 	fmt.Fprintf(b, "    host_ids: %s\n", hosts)
+	writeServicePort(b, v, "    ", "# ")
 	fmt.Fprintf(b, "    version: %s\n", quoteYAML(version))
 	writeServiceConfig(b, s)
 }

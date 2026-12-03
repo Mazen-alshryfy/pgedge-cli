@@ -165,6 +165,7 @@ var serviceIdentityKeys = map[string]bool{
 	"service_id":   true,
 	"connect_as":   true,
 	"host_ids":     true,
+	"port":         true,
 	"version":      true,
 	"config":       true,
 }

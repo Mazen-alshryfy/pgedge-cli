@@ -13,10 +13,11 @@ import (
 // create's DatabaseSpec2 and update's DatabaseSpec5 share one check,
 // like nodeHosts and serviceConfig in database_spec.go. The missing
 // flags copy the Control Plane's rule exactly (spec.Port == nil &&
-// node.Port == nil, likewise patroni_port), so a spec that satisfies
-// systemd never triggers a network call.
+// node.Port == nil, likewise patroni_port; a service's own port only),
+// so a spec that satisfies systemd never triggers a network call.
 type nodePorts struct {
 	name           string
+	service        bool
 	hostIDs        []string
 	missingPort    bool
 	missingPatroni bool
@@ -34,6 +35,12 @@ func createSpecNodePorts(spec *api.DatabaseSpec2) []nodePorts {
 			missingPatroni: spec.PatroniPort == nil && n.PatroniPort == nil,
 		}
 	}
+	if spec.Services != nil {
+		for _, s := range *spec.Services {
+			out = append(out, nodePorts{name: s.ServiceId, service: true,
+				hostIDs: s.HostIds, missingPort: s.Port == nil})
+		}
+	}
 	return out
 }
 
@@ -49,10 +56,17 @@ func updateSpecNodePorts(spec *api.DatabaseSpec5) []nodePorts {
 			missingPatroni: spec.PatroniPort == nil && n.PatroniPort == nil,
 		}
 	}
+	if spec.Services != nil {
+		for _, s := range *spec.Services {
+			out = append(out, nodePorts{name: s.ServiceId, service: true,
+				hostIDs: s.HostIds, missingPort: s.Port == nil})
+		}
+	}
 	return out
 }
 
-// anyPortMissing reports whether any node lacks a port or patroni_port.
+// anyPortMissing reports whether any node lacks a port or patroni_port,
+// or any service a port.
 func anyPortMissing(nodes []nodePorts) bool {
 	for _, n := range nodes {
 		if n.missingPort || n.missingPatroni {
@@ -105,7 +119,7 @@ func warnSystemdPortsMissing(
 				continue
 			}
 			fmt.Fprintln(rt.Stderr, systemdPortWarning(n, hid))
-			break // one warning per under-specified node is enough
+			break // one warning per under-specified entry is enough
 		}
 	}
 }
@@ -114,6 +128,13 @@ func warnSystemdPortsMissing(
 // host it targets, and which of port/patroni_port the spec leaves
 // unset.
 func systemdPortWarning(n nodePorts, hostID string) string {
+	if n.service {
+		return fmt.Sprintf(
+			"⚠ service %q targets host %q (orchestrator: systemd), "+
+				"and the spec sets no port. systemd requires a port on "+
+				"every service — set port: 0 to have one assigned. The "+
+				"server will reject this spec.", n.name, hostID)
+	}
 	var missing string
 	switch {
 	case n.missingPort && n.missingPatroni:
