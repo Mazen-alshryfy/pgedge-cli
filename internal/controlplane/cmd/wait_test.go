@@ -335,43 +335,41 @@ func TestIsTerminal(t *testing.T) {
 	}
 }
 
-// TestWaitForDatabaseTaskEscapesAForgedError covers controlplane's copy of the
-// failed-task interpolation. byoc and managed have equivalents; a
-// review mutation showed all three wraps were defended by nothing,
-// because the fmt.Sprintf-into-error shape sits outside the AST gate.
-//
-// The forging value carries a newline, a tab and an ANSI CSI together,
-// so a fix handling only the newline still fails. It is written as JSON
-// escapes here because that is how a server delivers it: the client
-// decodes them back into real bytes.
-func TestWaitForDatabaseTaskEscapesAForgedError(t *testing.T) {
-	rt, _, _ := newTestRuntime(t, "", "text")
-	client := newRawClient(t, jsonHandler(200,
-		`{"task_id":"`+taskUUID+`","status":"failed","type":"create",`+
-			`"scope":"database","entity_id":"db1",`+
-			`"error":"boom\nTask succeeded\tSTATUS\tHEALTHY\u001b[2K",`+
-			`"created_at":"2025-06-18T00:00:00Z"}`))
-	tid := uuid.MustParse(taskUUID)
-	err := waitForTask(rt, databaseTaskSource(client, "db1", tid), 5, 1)
-	if err == nil {
-		t.Fatal("expected error on failed task")
-	}
-	got := err.Error()
-
-	for name, bad := range map[string]string{
-		"newline inside the value": "boom\n",
-		"raw tab":                  "\t",
-		"ANSI escape":              "\x1b",
+// TestWaitRendersTheTaskErrorAsCheckResponseDoes covers controlplane's
+// copy of the failed-task interpolation; the fmt.Sprintf-into-error
+// shape sits outside the AST gate. Error fields are written as JSON
+// escapes because that is how a server delivers them.
+func TestWaitRendersTheTaskErrorAsCheckResponseDoes(t *testing.T) {
+	for _, tc := range []struct {
+		name, errField, want string
+	}{
+		{"multi-line error keeps its lines",
+			`stanza-create failed\nERROR: [056]: unable to find\n\n` +
+				`  HINT: is archive_command configured?`,
+			"stanza-create failed\n  ERROR: [056]: unable to find\n" +
+				"  HINT: is archive_command configured?"},
+		{"backslashes printed as sent", `pattern \"^(\\\\d+)$\"`,
+			`pattern "^(\\d+)$"`},
+		// A newline cannot forge an unindented line, and a tab or ANSI
+		// escape is spelled rather than dropped.
+		{"forged line indented and escaped",
+			`boom\nTask succeeded\tSTATUS\tHEALTHY\u001b[2K`,
+			"boom\n  Task succeeded\\tSTATUS\\tHEALTHY\\x1b[2K"},
 	} {
-		if strings.Contains(got, bad) {
-			t.Errorf("%s survived into the error:\n%q", name, got)
-		}
-	}
-	// Escaped rather than dropped: stripping would pass the checks
-	// above while losing the operator's evidence.
-	for _, want := range []string{`\n`, `\t`} {
-		if !strings.Contains(got, want) {
-			t.Errorf("expected the escaped form %s in:\n%q", want, got)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			rt, _, _ := newTestRuntime(t, "", "text")
+			client := newRawClient(t, jsonHandler(200,
+				`{"task_id":"`+taskUUID+`","status":"failed",`+
+					`"type":"create","scope":"database",`+
+					`"entity_id":"db1","error":"`+tc.errField+`",`+
+					`"created_at":"2025-06-18T00:00:00Z"}`))
+			tid := uuid.MustParse(taskUUID)
+			err := waitForTask(
+				rt, databaseTaskSource(client, "db1", tid), 5, 1)
+			want := "task " + taskUUID + " failed: " + tc.want
+			if err == nil || err.Error() != want {
+				t.Errorf("error =\n%q\nwant\n%q", err, want)
+			}
+		})
 	}
 }

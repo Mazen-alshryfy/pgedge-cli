@@ -52,12 +52,27 @@ import (
 // sanitized: a bold header would survive while a coloured status
 // rendered as its literal escape text.
 func Sanitize(s string) string {
+	return sanitize(s, true)
+}
+
+// SanitizeProse is Sanitize for one line of a server's error prose,
+// printed on a line of its own rather than in a cell: backslashes pass
+// through, so a quoted regexp prints as the server wrote it instead of
+// doubled. That gives up injectivity, which matters only to a consumer
+// that un-escapes, and nothing parses error prose.
+func SanitizeProse(s string) string {
+	return sanitize(s, false)
+}
+
+func sanitize(s string, escapeBackslash bool) string {
 	// Fast path: almost every cell is ordinary text, and this keeps the
 	// allocation off it. ValidString is needed because an invalid byte
 	// decodes to utf8.RuneError, which is printable, so without it a raw
 	// 0xff would pass unchanged where the slow path escapes it.
 	// TestFastPathMatchesTheSlowPath holds the two paths together.
-	if utf8.ValidString(s) && !strings.ContainsFunc(s, needsEscape) {
+	if utf8.ValidString(s) && !strings.ContainsFunc(s, func(r rune) bool {
+		return needsEscape(r) && (escapeBackslash || r != '\\')
+	}) {
 		return s
 	}
 
@@ -66,6 +81,8 @@ func Sanitize(s string) string {
 	for i := 0; i < len(s); {
 		r, size := utf8.DecodeRuneInString(s[i:])
 		switch {
+		case r == '\\' && !escapeBackslash:
+			b.WriteByte('\\')
 		case r == '\\':
 			// What makes the escaping injective. See above.
 			b.WriteString(`\\`)

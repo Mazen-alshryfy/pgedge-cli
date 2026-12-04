@@ -175,9 +175,8 @@ func terminalResult(rt *module.Runtime, t *api.Task) error {
 	switch t.Status {
 	case "failed":
 		msg := fmt.Sprintf("task %s failed", t.TaskId)
-		if t.Error != nil && *t.Error != "" {
-			msg = fmt.Sprintf("task %s failed: %s", t.TaskId,
-				output.Sanitize(*t.Error))
+		if e := errorLines(output.DerefString(t.Error)); e != "" {
+			msg = fmt.Sprintf("task %s failed: %s", t.TaskId, e)
 		}
 		return &ExitError{msg: msg, code: ExitGeneral}
 	case "canceled":

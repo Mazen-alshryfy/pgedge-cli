@@ -878,6 +878,16 @@ func TestCheckResponseRendersEnvelopeMessage(t *testing.T) {
 		{"single error",
 			`{"name":"invalid_input","message":"database_name is required"}`,
 			"API error (400): database_name is required"},
+		// The decoded message holds goa's %q of the pattern, so two
+		// backslashes per \d is the server's text, printed once.
+		{"backslashes printed as sent",
+			`{"name":"invalid_input","message":"body.version must ` +
+				`match the regexp \"^(\\\\d+\\\\.\\\\d+)$\" but got ` +
+				`value \"x\""}`,
+			`API error (400): body.version must match the regexp ` +
+				`"^(\\d+\\.\\d+)$" but got value "x"`},
+		{"single backslash", `{"name":"invalid_input","message":"a\\d"}`,
+			`API error (400): a\d`},
 		{"blank lines dropped",
 			`{"name":"invalid_input","message":"a\n\n  b  \n"}`,
 			"API error (400): a\n  b"},
