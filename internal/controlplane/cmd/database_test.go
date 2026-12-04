@@ -100,8 +100,8 @@ const databaseFailedBody = `{"id":"storefront","state":"failed",` +
 // NODE is the SECOND cell: the ID column leads the table. No other
 // line in the output can collide: the database summary row and the
 // service rows both carry a state in that position, and the two
-// error tables (NODE, ERROR / SERVICE, ERROR) carry the first word
-// of an error message there instead of a node name.
+// error tables (INSTANCE, ERROR / SERVICE, ERROR) carry the first
+// word of an error message there instead of a node name.
 func instanceRowForNode(t *testing.T, out, node string) []string {
 	t.Helper()
 	for _, line := range strings.Split(out, "\n") {
@@ -259,8 +259,8 @@ func TestDatabaseGetRun(t *testing.T) {
 		// must look at the error section alone — the Services table
 		// lists rag legitimately, a few lines further down.
 		instErrs := section(t, s, "Instance errors")
-		if strings.Contains(instErrs, "n2") {
-			t.Errorf("healthy instance n2 listed as an error: %q",
+		if strings.Contains(instErrs, "inst-2") {
+			t.Errorf("healthy instance inst-2 listed as an error: %q",
 				instErrs)
 		}
 		svcErrs := section(t, s, "Service errors")
@@ -270,6 +270,44 @@ func TestDatabaseGetRun(t *testing.T) {
 		if !strings.Contains(svcErrs, "mcp") {
 			t.Fatalf("control failed: the failing service is missing "+
 				"from its own section: %q", svcErrs)
+		}
+	})
+
+	// Two instances share node n1 and only one fails: the row must name
+	// the instance, since the node cannot tell them apart.
+	t.Run("instance errors are keyed by instance ID", func(t *testing.T) {
+		body := `{"id":"storefront","state":"degraded",` +
+			`"created_at":"2025-06-18T00:00:00Z",` +
+			`"updated_at":"2025-06-18T00:00:00Z",` +
+			`"instances":[` +
+			`{"id":"storefront-n1-aaa","host_id":"host-a",` +
+			`"node_name":"n1","state":"available",` +
+			`"created_at":"2025-06-18T00:00:00Z",` +
+			`"updated_at":"2025-06-18T00:00:00Z"},` +
+			`{"id":"storefront-n1-bbb","host_id":"host-b",` +
+			`"node_name":"n1","state":"failed",` +
+			`"created_at":"2025-06-18T00:00:00Z",` +
+			`"updated_at":"2025-06-18T00:00:00Z",` +
+			`"error":"patroni unreachable"}]}`
+		rt, out, _ := newTestRuntime(t, "", "text")
+		url := newServer(t, jsonHandler(200, body))
+		if err := runControlplane(t, rt, out, url,
+			"database", "get", "storefront"); err != nil {
+			t.Fatalf("database get: %v", err)
+		}
+		errs := section(t, out.String(), "Instance errors")
+		lines := strings.Split(strings.TrimSpace(errs), "\n")
+		if len(lines) != 3 {
+			t.Fatalf("want title, header, one row; got %q", errs)
+		}
+		if h := strings.Fields(lines[1]); h[0] != "INSTANCE" {
+			t.Errorf("header = %v, want INSTANCE first", h)
+		}
+		row := strings.Fields(lines[2])
+		if row[0] != "storefront-n1-bbb" ||
+			strings.Contains(errs, "storefront-n1-aaa") {
+			t.Errorf("error row = %v, want the failed instance ID only",
+				row)
 		}
 	})
 
