@@ -235,12 +235,11 @@ inspection and cancellation for all three modules.
 
 Each mutating command here also takes `--dry-run`. A dry run runs the
 client-side checks, reports the request it would send, and stops
-before sending it. A controlplane dry run runs entirely in the CLI. It
-validates a spec locally on `database create` and `database update`.
-On the commands here, the confirmation is the only check left. A dry
-run therefore prints the request it would send and says the server was
-not consulted. It skips the prompt too. Unless you also pass
-`--force`, it records the confirmation the real run would ask for. The
+before sending it. A controlplane dry run validates a spec locally on
+`database create` and `database update`. On the commands here, the
+confirmation is the only check left. A dry run therefore prints the
+request it would send and says the server was not consulted. It skips
+the prompt too. Unless you also pass `--force`, it records the confirmation the real run would ask for. The
 [dry runs guide](../dry-run.md) has the detail.
 
 ## Reading Exit Codes
