@@ -179,6 +179,22 @@ func TestFastPathMatchesTheSlowPath(t *testing.T) {
 	}
 }
 
+// TestSanitizeProseDiffersOnlyAtTheBackslash: covers both paths, since
+// "plain\\d" takes the fast path and the others the slow one.
+func TestSanitizeProseDiffersOnlyAtTheBackslash(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{`plain\d`, `plain\d`},
+		{`"^(\\d+)$"`, `"^(\\d+)$"`},
+		{"a\\\nb\tc\x1b[2K", `a\\nb\tc\x1b[2K`},
+		{"a" + rtlOverride + `\`, `a\xe2\x80\xae\`},
+		{"a\xffb", `a\xffb`},
+	} {
+		if got := SanitizeProse(tc.in); got != tc.want {
+			t.Errorf("SanitizeProse(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
 // sanitizeSlow is Sanitize with the fast path removed, for the test
 // above only.
 func sanitizeSlow(s string) string {

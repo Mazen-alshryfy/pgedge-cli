@@ -87,8 +87,6 @@ const maxEnvelopeMessage = 4096
 // message of a Control Plane {"name","message"} envelope, one
 // newline-separated error per indented line, or bodyExcerpt for any
 // other body. The raw body stays visible under --debug's wire dump.
-// Decoding turns the server's \n escapes into real control
-// characters, so each line goes through output.Sanitize.
 func errorDetail(body string) string {
 	var e struct {
 		Name    string `json:"name"`
@@ -102,10 +100,18 @@ func errorDetail(body string) string {
 	if r := []rune(msg); len(r) > maxEnvelopeMessage {
 		msg = string(r[:maxEnvelopeMessage]) + "… (truncated)"
 	}
+	return errorLines(msg)
+}
+
+// errorLines renders a server's multi-line error text for an error
+// message: blank lines dropped, each other line sanitized, and every
+// line after the first indented, so a newline in the text cannot forge
+// a line that reads as the CLI's own output.
+func errorLines(msg string) string {
 	var lines []string
 	for _, l := range strings.Split(msg, "\n") {
 		if l = strings.TrimSpace(l); l != "" {
-			lines = append(lines, output.Sanitize(l))
+			lines = append(lines, output.SanitizeProse(l))
 		}
 	}
 	return strings.Join(lines, "\n  ")
