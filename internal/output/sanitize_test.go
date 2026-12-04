@@ -195,6 +195,18 @@ func TestSanitizeProseDiffersOnlyAtTheBackslash(t *testing.T) {
 	}
 }
 
+func TestSanitizeProseLines(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{"line one\nline two", "line one\nline two"},
+		{"first \x1b[31mred\x1b[0m\nsecond\rforge\nthird\x00end", "first \\x1b[31mred\\x1b[0m\nsecond\\rforge\nthird\\x00end"},
+		{"re: ^(\\d+)$\n" + rtlOverride + "spoof", "re: ^(\\d+)$\n\\xe2\\x80\\xaespoof"},
+	} {
+		if got := SanitizeProseLines(tc.in); got != tc.want {
+			t.Errorf("SanitizeProseLines(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
 // sanitizeSlow is Sanitize with the fast path removed, for the test
 // above only.
 func sanitizeSlow(s string) string {

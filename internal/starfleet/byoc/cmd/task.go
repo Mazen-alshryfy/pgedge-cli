@@ -256,11 +256,10 @@ func printTaskDetail(rt *module.Runtime, t *api.Task) error {
 		fmt.Fprintf(out, "Step     %s\n",
 			output.Sanitize(formatTaskStep(t.Messages[n-1])))
 	}
-	// Not escaped, as in controlplane's printTaskError: it is last,
-	// under its own heading, so a newline cannot forge a field line,
-	// and wrapped `%w` chains read better with their line breaks.
+	// Preserve line breaks for wrapped `%w` chains while escaping control
+	// characters and ANSI sequences on every line.
 	if msg := strings.TrimSpace(output.DerefString(t.Error)); msg != "" {
-		fmt.Fprintf(out, "\nError\n%s\n", msg)
+		fmt.Fprintf(out, "\nError\n%s\n", output.SanitizeProseLines(msg))
 	}
 	return nil
 }

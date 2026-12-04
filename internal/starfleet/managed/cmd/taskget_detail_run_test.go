@@ -158,4 +158,27 @@ func TestManagedTaskGetShowsDetail(t *testing.T) {
 				out.String())
 		}
 	})
+
+	t.Run("control characters in task error are escaped while keeping line breaks", func(t *testing.T) {
+		const ansiErr = `[{"id":"7db8f401-0d8d-4daf-889b-f721e395df61","name":"restore-managed",
+			"status":"failed","subject_id":"db-1",
+			"subject_kind":"database",
+			"error":"step failed: \u001b[31mbad\u001b[0m\nsecond line\rrewrite",
+			"messages":[],"created_at":"2026-08-18T00:14:25Z",
+			"updated_at":"2026-08-18T00:20:00Z"}]`
+
+		rt, out, _ := testsupport.NewRuntime(t, "", "text")
+		url := jsonServer(t, ansiErr)
+		if err := runAuthed(t, rt, out, url,
+			"task", "get", testTaskID); err != nil {
+			t.Fatalf("task get: %v", err)
+		}
+		s := out.String()
+		if strings.Contains(s, "\x1b") || strings.Contains(s, "\r") {
+			t.Errorf("raw control characters leaked to stdout:\n%q", s)
+		}
+		if !strings.Contains(s, "step failed: \\x1b[31mbad\\x1b[0m\nsecond line\\rrewrite\n") {
+			t.Errorf("expected sanitized multiline error:\n%q", s)
+		}
+	})
 }
