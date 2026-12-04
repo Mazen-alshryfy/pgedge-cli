@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pgEdge/pgedge-cli/internal/cli"
 	"github.com/pgEdge/pgedge-cli/internal/controlplane/api"
 )
 
@@ -624,5 +625,67 @@ func TestCheckUnfilledPlaceholdersNamesTheVerb(t *testing.T) {
 		if !strings.Contains(err.Error(), "before "+verb) {
 			t.Errorf("%s: error does not name the verb: %v", verb, err)
 		}
+	}
+}
+
+// TestSpecRefusesServiceWithoutVersion runs against a port that cannot
+// be dialled, so a spec that passes the check fails as a network error
+// rather than a usage error, which makes the "version set" rows real.
+func TestSpecRefusesServiceWithoutVersion(t *testing.T) {
+	const head = "database_name: db\n" +
+		"nodes:\n  - name: n1\n    host_ids: [h-1]\n" +
+		"services:\n"
+	const withVersion = "  - service_type: mcp\n    service_id: mcp-1\n" +
+		"    connect_as: admin\n    host_ids: [h-1]\n" +
+		"    version: latest\n"
+	const noVersion = "  - service_type: mcp\n    service_id: mcp-2\n" +
+		"    connect_as: admin\n    host_ids: [h-1]\n"
+	const emptyVersion = noVersion + "    version: \"\"\n"
+
+	tests := []struct {
+		name     string
+		services string
+		want     string // "" => the check passes
+	}{
+		{"version set", withVersion, ""},
+		{"version omitted", noVersion,
+			`services[0].version (service "mcp-2") is required`},
+		{"version empty", emptyVersion,
+			`services[0].version (service "mcp-2") is required`},
+		{"second service omits it", withVersion + noVersion,
+			`services[1].version (service "mcp-2") is required`},
+	}
+	for _, verb := range []string{"create", "update"} {
+		for _, tc := range tests {
+			t.Run(verb+"/"+tc.name, func(t *testing.T) {
+				path := writeSpecFile(t, head+tc.services)
+				rt, out, _ := newTestRuntime(t, "", "text")
+				err := runControlplane(t, rt, out, "http://127.0.0.1:0",
+					"database", verb, "storefront", "-f", path)
+				if tc.want == "" {
+					if err == nil || cli.ExitCode(err) == ExitUsage {
+						t.Fatalf("want a network error past the "+
+							"check, got %v", err)
+					}
+					return
+				}
+				requireUsageError(t, err)
+				if !strings.Contains(err.Error(), tc.want) {
+					t.Errorf("error = %q, want it to contain %q",
+						err, tc.want)
+				}
+				if !strings.Contains(err.Error(), "before "+verb) {
+					t.Errorf("error does not name the verb: %v", err)
+				}
+			})
+		}
+	}
+}
+
+func TestCheckServiceVersionsWithoutServiceID(t *testing.T) {
+	err := checkServiceVersions([]serviceConfig{{}}, "create")
+	if err == nil || !strings.Contains(err.Error(),
+		"services[0].version is required;") {
+		t.Fatalf("error = %v, want services[0].version named alone", err)
 	}
 }

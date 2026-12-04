@@ -348,7 +348,9 @@ depth — exiting with a usage error naming the field before any API
 call. `update -f` applies the same check. It also validates any
 `postgres_version` (cluster-wide or per-node): it must be in
 major.minor form (e.g. "16.14") — a bare major like "16" is a usage
-error, caught before the round trip.
+error, caught before the round trip. Every service needs a `version`
+(e.g. "1.0.0" or `latest`); a service without one is a usage error
+naming `services[N].version`.
 
 Spec files are decoded strictly. An unrecognized key is a usage error
 naming the field, and a file that parses but carries no

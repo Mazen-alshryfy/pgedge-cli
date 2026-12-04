@@ -227,7 +227,7 @@ task finishes:
 pipeline reports only the last command's status, so a failed generator
 reaches `create` as an empty spec, and `create` takes the blame.
 
-Four client-side checks run before any request leaves the machine. Each
+Five client-side checks run before any request leaves the machine. Each
 one is a usage error at exit status 2 naming the offending field:
 
 - A spec still holding the `CHANGE-ME` placeholder is refused. An
@@ -235,6 +235,8 @@ one is a usage error at exit status 2 naming the offending field:
   password is a string printed in the template.
 - A `postgres_version`, cluster-wide or per-node, must be in
   major.minor form such as `16.14`. A bare `16` is refused.
+- Every service needs a `version`, such as `1.0.0` or `latest`. A
+  service without one is refused, naming `services[N].version`.
 - Spec files decode strictly, so an unrecognized key is refused by
   name.
 - A file that parses but carries no `database_name` or no `nodes` is

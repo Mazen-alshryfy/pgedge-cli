@@ -354,13 +354,36 @@ func sortedConfigKeys(m map[string]interface{}) []string {
 }
 
 // nodeHosts and serviceConfig are the neutral shapes both generated
-// spec types are adapted into for the placeholder scan.
+// spec types are adapted into for the placeholder and version scans.
 type nodeHosts struct{ hostIDs []string }
 
 type serviceConfig struct {
 	id      string
 	hostIDs []string
 	config  *map[string]interface{}
+	version string
+}
+
+// checkServiceVersions refuses a service with no version. The generated
+// field is a plain string, so an omitted version is sent as "" and the
+// Control Plane answers with a pattern error that never says the field
+// is required.
+func checkServiceVersions(services []serviceConfig, verb string) error {
+	for i, s := range services {
+		if s.version != "" {
+			continue
+		}
+		field := fmt.Sprintf("services[%d].version", i)
+		if s.id != "" {
+			field += fmt.Sprintf(" (service %q)", s.id)
+		}
+		return cli.NoUsageHint(&ExitError{
+			msg: fmt.Sprintf("%s is required; set a version such as "+
+				"\"1.0.0\" or latest before %s", field, verb),
+			code: ExitUsage,
+		})
+	}
+	return nil
 }
 
 // unfilledError gives every unedited placeholder one phrasing, so the
@@ -389,7 +412,8 @@ func createSpecPlaceholders(
 		services = make([]serviceConfig, 0, len(*spec.Services))
 		for _, s := range *spec.Services {
 			services = append(services, serviceConfig{
-				id: s.ServiceId, hostIDs: s.HostIds, config: s.Config})
+				id: s.ServiceId, hostIDs: s.HostIds, config: s.Config,
+				version: s.Version})
 		}
 	}
 	return nodes, repos, services
@@ -411,7 +435,8 @@ func updateSpecPlaceholders(
 		services = make([]serviceConfig, 0, len(*spec.Services))
 		for _, s := range *spec.Services {
 			services = append(services, serviceConfig{
-				id: s.ServiceId, hostIDs: s.HostIds, config: s.Config})
+				id: s.ServiceId, hostIDs: s.HostIds, config: s.Config,
+				version: s.Version})
 		}
 	}
 	return nodes, repos, services
@@ -489,6 +514,10 @@ Example:
 		}
 		rt.DryRun.Pass("postgres versions well-formed")
 		nodeHostIDs, repos, serviceCfgs := createSpecPlaceholders(&spec)
+		if err := checkServiceVersions(serviceCfgs, "create"); err != nil {
+			return err
+		}
+		rt.DryRun.Pass("every service names a version")
 		if err := checkUnfilledPlaceholders(nodeHostIDs,
 			spec.DatabaseUsers, repos, spec.RestoreConfig, serviceCfgs,
 			"create"); err != nil {
@@ -579,6 +608,10 @@ Example:
 		}
 		rt.DryRun.Pass("postgres versions well-formed")
 		nodeHostIDs, repos, serviceCfgs := updateSpecPlaceholders(&spec)
+		if err := checkServiceVersions(serviceCfgs, "update"); err != nil {
+			return err
+		}
+		rt.DryRun.Pass("every service names a version")
 		if err := checkUnfilledPlaceholders(nodeHostIDs,
 			spec.DatabaseUsers, repos, spec.RestoreConfig, serviceCfgs,
 			"update"); err != nil {
