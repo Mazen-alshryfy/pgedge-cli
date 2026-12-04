@@ -203,7 +203,7 @@ var (
 	serviceColumns = []string{"SERVICE", "STATE", "HOST", "READY",
 		"HEALTH", "IMAGE", "ADDRESSES", "PORTS"}
 
-	instanceErrorColumns = []string{"NODE", "ERROR"}
+	instanceErrorColumns = []string{"INSTANCE", "ERROR"}
 	serviceErrorColumns  = []string{"SERVICE", "ERROR"}
 )
 
@@ -260,7 +260,7 @@ func printDatabaseDetail(rt *module.Runtime, d *api.Database3) error {
 		for _, inst := range *d.Instances {
 			rows = append(rows, instanceRow{
 				f: newInstanceFields(d.Id, inst)})
-			names = append(names, inst.NodeName)
+			names = append(names, inst.Id)
 			errs = append(errs, inst.Error)
 		}
 		fmt.Fprintf(rt.Output.Out, "\nInstances\n")

@@ -94,8 +94,8 @@ the application and the instance. The first three steps say which.
     table underneath has one row per instance with ID, NODE, HOST,
     STATE, ROLE, PG, SPOCK, ADDRESSES and PORT. A stopped instance
     reads `stopped` with ROLE, PG, SPOCK, ADDRESSES and PORT blank,
-    and an "Instance errors" table follows naming the node and the
-    reason, which for a stopped instance says no Postgres container
+    and an "Instance errors" table follows naming the instance ID
+    and the reason, which for a stopped instance says no Postgres container
     was found. The database's own `state` stays `available` while
     one of its instances is stopped, so the first line alone does not
     prove the database healthy. Under `-o json` the stopped instance
