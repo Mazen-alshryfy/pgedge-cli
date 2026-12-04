@@ -44,7 +44,7 @@ func writeSpec(t *testing.T, body string) string {
 	return p
 }
 
-// TestControlplaneSpecLedgerRecordsAtTheCallSites covers the four ledger lines in
+// TestControlplaneSpecLedgerRecordsAtTheCallSites covers the ledger lines in
 // database_spec.go, at the level that matters: the create path under
 // --dry-run.
 //
@@ -53,7 +53,7 @@ func writeSpec(t *testing.T, body string) string {
 // cannot fail. The behaviour worth pinning is that the CALLER records
 // after each check passes, and records NOTHING when one refuses.
 func TestControlplaneSpecLedgerRecordsAtTheCallSites(t *testing.T) {
-	t.Run("a valid spec records both checks", func(t *testing.T) {
+	t.Run("a valid spec records every check", func(t *testing.T) {
 		rt, out, _ := newTestRuntime(t, "", "text")
 		rt.DryRun = dryrun.New()
 		url := newServer(t, jsonHandler(200, `{}`))
@@ -64,12 +64,13 @@ func TestControlplaneSpecLedgerRecordsAtTheCallSites(t *testing.T) {
 			"-f", writeSpec(t, specValid))
 
 		got := rt.DryRun.Checks()
-		if len(got) != 2 {
-			t.Fatalf("recorded %q, want two entries", got)
+		if len(got) != 3 {
+			t.Fatalf("recorded %q, want three entries", got)
 		}
 		joined := strings.Join(got, "\n")
 		for _, want := range []string{
 			"postgres versions well-formed",
+			"every service names a version",
 			"no unfilled template placeholders",
 		} {
 			if !strings.Contains(joined, want) {
@@ -92,9 +93,8 @@ func TestControlplaneSpecLedgerRecordsAtTheCallSites(t *testing.T) {
 			t.Fatal("want an error for an unfilled placeholder")
 		}
 		got := rt.DryRun.Checks()
-		// The version check runs first and passes; the placeholder check
-		// then refuses, so exactly one entry may exist and the
-		// placeholder line must NOT.
+		// The version checks run first and pass; the placeholder check
+		// then refuses, so its line must NOT be recorded.
 		for _, entry := range got {
 			if strings.Contains(entry, "placeholder") {
 				t.Errorf("recorded a check that refused the command: %q",
